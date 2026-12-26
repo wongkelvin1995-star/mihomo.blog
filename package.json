@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "description": "Mihomo 中文学习指南：独立的下载核验、分级课程、配置手册与本地实验室（静态站点）",
   "engines": {
-    "node": ">=22.18"
+    "node": ">=22.23.4"
   },
   "scripts": {
     "dev": "astro dev",

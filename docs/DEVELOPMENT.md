@@ -10,7 +10,7 @@
 
 ## 环境要求
 
-- Node.js 22.18 或更高（脚本与测试直接导入 `.ts` 文件，依赖 Node 内置的类型剥离）。本项目在 Node 26.13.0、npm 11.20.0、Windows 10 上开发与验证。
+- Node.js 22.23.4 或更高（Astro 7.5.3 的要求；脚本与测试还依赖 Node 内置的类型剥离）。本项目在 Node 26.13.0、npm 11.20.0、Windows 10 上开发与验证。
 - 运行 Lighthouse 需要本机装有 Chrome。
 
 ## 常用命令
@@ -112,7 +112,7 @@ npm run update-releases
 | 框架预设 | Astro |
 | 构建命令 | `npm run build` |
 | 输出目录 | `dist` |
-| Node 版本 | 环境变量 `NODE_VERSION` 设为 `22` 或更高 |
+| Node 版本 | 环境变量 `NODE_VERSION` 设为 `26.13.0`（本地验证过的版本；最低 `22.23.4`） |
 | 其他环境变量 | 不需要。不要把任何密钥写进仓库 |
 
 `public/og.png` 等图片已随仓库提交，构建时不会重新生成，因此构建环境不需要中文字体。
