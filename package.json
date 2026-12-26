@@ -23,6 +23,7 @@
     "indexnow": "node scripts/indexnow.mjs",
     "og": "node scripts/build-og.mjs",
     "docs:maps": "node scripts/gen-docs.mjs",
+    "docs:readme": "node scripts/gen-readme.mjs",
     "lighthouse": "node scripts/lighthouse.mjs",
     "verify": "npm run check && npm run lint && npm run test && npm run validate-templates && npm run build && npm run check-seo && npm run check-links"
   },

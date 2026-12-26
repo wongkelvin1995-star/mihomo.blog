@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | 1 | 首页可访问 | 浏览器打开 `https://mihomo.blog/` | 200，显示首页 |
 | 2 | 强制 HTTPS | 访问 `http://mihomo.blog/` | 301 到 https |
-| 3 | www 跳转 | 访问 `https://www.mihomo.blog/` | 301 到不带 www 的地址（需在 Cloudflare 配置，见 README） |
+| 3 | www 跳转 | 访问 `https://www.mihomo.blog/` | 301 到不带 www 的地址（需在 Cloudflare 配置，见 `docs/DEVELOPMENT.md`） |
 | 4 | 404 状态 | 访问一个不存在的地址 | 状态码 404，显示站内的 404 页 |
 | 5 | robots 与站点地图 | 打开 `/robots.txt`、`/sitemap.xml` | 200；站点地图 58 个地址，全部是 https://mihomo.blog/ 开头 |
 | 6 | 响应头 | 开发者工具查看任一页面的响应头 | 有 Content-Security-Policy、X-Content-Type-Options 等；控制台没有被 CSP 拦截的报错 |
@@ -102,7 +102,7 @@
 npm run update-releases      # 可选：刷新上游发行数据
 npm run verify               # 类型检查、lint、测试、模板校验、构建、SEO 与内链检查
 npm run check-links:external # 可选：实测站外链接
-# 部署到 Cloudflare Pages（见 README）
+# 部署到 Cloudflare Pages（见 docs/DEVELOPMENT.md）
 node scripts/indexnow.mjs    # 演练，确认变化的地址符合预期
 # 确认无误后再加 --submit
 ```
