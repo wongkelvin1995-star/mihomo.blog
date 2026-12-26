@@ -1,0 +1,7 @@
+# Mihomo 中文学习指南 https://mihomo.blog/
+# 全站允许抓取。站内搜索页（/search/）通过页面内的 noindex 指令排除，
+# 因此这里不屏蔽它——搜索引擎需要能读到该指令。
+User-agent: *
+Allow: /
+
+Sitemap: https://mihomo.blog/sitemap.xml

@@ -1,0 +1,211 @@
+---
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import Doc, { type DocMeta } from '../../layouts/Doc.astro';
+import clientsData from '../../../data/clients.json';
+import releases from '../../../data/releases.json';
+import { SITE, STATIC_PAGES } from '../../data/site';
+
+const page = STATIC_PAGES.find((p) => p.path === '/versions/')!;
+const projects = releases.projects as Record<string, any>;
+const kernel = projects.mihomo;
+const stable = kernel?.stable;
+const alpha = kernel?.alpha;
+const history: any[] = kernel?.history ?? [];
+const gaps = history
+  .slice(0, -1)
+  .map((h, i) => Math.round((Date.parse(h.releaseDate) - Date.parse(history[i + 1].releaseDate)) / 86400000));
+const clients = (clientsData.clients as any[]).map((c) => ({ ...c, rel: projects[c.id]?.stable, history: (projects[c.id]?.history ?? []) as any[] }));
+
+// 由 scripts/update-releases.mjs 追加的版本变化记录（首次快照时还没有这个文件）
+const changesFile = path.join(process.cwd(), 'data', 'release-changes.json');
+const changes: any[] = existsSync(changesFile) ? JSON.parse(readFileSync(changesFile, 'utf8')) : [];
+
+const meta: DocMeta = {
+  path: page.path,
+  title: page.title,
+  h1: page.h1,
+  description: page.description,
+  section: 'versions',
+  updated: page.updated,
+  checkedAt: kernel?.checkedAt ?? SITE.checkedAt,
+  applies: `截至 ${kernel?.checkedAt ?? SITE.checkedAt} 的上游发行数据`,
+  verify: 'source',
+  sources: ['mihomo-releases', 'mihomo-release-stable', 'mihomo-release-alpha', 'verge-rev', 'clash-party', 'cmfa', 'metacubexd', 'meta-docs'],
+  related: ['/versions/legacy/', '/download/', '/course/update-backup/', '/clients/compatibility/', '/official-links/'],
+  faq: [
+    {
+      q: '怎样确认 Mihomo 的最新版本？',
+      a: '以上游 GitHub 发行页为准。本页记录的是核验当日的数据，页面顶部标有核验日期；日期之后是否有更新，请直接打开发行页查看。',
+    },
+    {
+      q: '客户端的版本号和内核版本号有对应关系吗？',
+      a: '没有固定对应关系。客户端各自编号，内置哪个内核版本以它的发行说明或应用内显示为准。',
+    },
+    {
+      q: '应该追最新的 Alpha 吗？',
+      a: '日常使用不建议。Alpha 随代码提交滚动更新，只保留最新一次构建，适合需要验证新功能或配合上游排查问题的人。',
+    },
+  ],
+};
+
+const headings = [
+  { depth: 2, slug: 'stable', text: '当前稳定版' },
+  { depth: 2, slug: 'history', text: '近期稳定版序列' },
+  { depth: 2, slug: 'alpha', text: 'Alpha 滚动预发布' },
+  { depth: 2, slug: 'clients', text: '客户端与面板的版本' },
+  { depth: 2, slug: 'read', text: '怎样读一份发行说明' },
+  { depth: 2, slug: 'before', text: '升级前核对什么' },
+  { depth: 2, slug: 'log', text: '本站的版本变化记录' },
+];
+---
+
+<Doc meta={meta} headings={headings} article={false}>
+  <p>
+    想知道 <strong>Mihomo 最新版本</strong>是多少、和上一版差在哪里、自己的客户端内置的是哪一版，看这一页。这里的数据由脚本从上游 GitHub
+    发行页的公开接口读取，本站只做核验与整理；页面顶部的核验日期之后如有新版本，以上游发行页为准。
+  </p>
+
+  <h2 id="stable">当前稳定版</h2>
+  {
+    stable ? (
+      <>
+        <dl class="kv card" style="margin-bottom:var(--space-5)">
+          <dt>版本</dt>
+          <dd><strong class="mono">{stable.version}</strong></dd>
+          <dt>发布日期</dt>
+          <dd>{stable.releaseDate}</dd>
+          <dt>本站核验</dt>
+          <dd>{kernel.checkedAt}{kernel.stale ? '（最近一次抓取失败，显示的是这一天的快照）' : ''}</dd>
+          <dt>发行包数量</dt>
+          <dd>{stable.assetCount} 个内核发行包</dd>
+          <dt>上游发行页</dt>
+          <dd><a href={stable.releaseUrl} rel="noopener external">{stable.releaseUrl}</a></dd>
+        </dl>
+        <p>逐个文件的链接、大小与 SHA-256 在<a href="/download/">下载中心</a>。本站的课程、配置手册与模板全部以这一版为准。</p>
+      </>
+    ) : (
+      <p class="notice">暂时无法取得发行数据，请直接查看<a href="https://github.com/MetaCubeX/mihomo/releases" rel="noopener external">上游发行页</a>。</p>
+    )
+  }
+
+  <h2 id="history">近期稳定版序列</h2>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="近期稳定版列表">
+    <table>
+      <thead>
+        <tr><th scope="col">版本</th><th scope="col">发布日期</th><th scope="col">距上一版</th><th scope="col">发行说明</th></tr>
+      </thead>
+      <tbody>
+        {
+          history.map((h, i) => {
+            const prev = history[i + 1];
+            const gap = prev ? Math.round((Date.parse(h.releaseDate) - Date.parse(prev.releaseDate)) / 86400000) : null;
+            return (
+              <tr>
+                <th scope="row" class="mono">{h.version}{i === 0 && <span class="badge badge-ok" style="margin-left:8px">当前</span>}</th>
+                <td>{h.releaseDate}</td>
+                <td>{gap === null ? '—' : `${gap} 天`}</td>
+                <td><a href={h.releaseUrl} rel="noopener external">上游发行说明</a></td>
+              </tr>
+            );
+          })
+        }
+      </tbody>
+    </table>
+  </div>
+  {
+    gaps.length > 0 && (
+      <p>
+        这几版之间的间隔在 {Math.min(...gaps)} 到 {Math.max(...gaps)} 天之间。这只是对已发生间隔的描述，不是上游承诺的发布节奏。
+      </p>
+    )
+  }
+
+  <h2 id="alpha">Alpha 滚动预发布</h2>
+  {
+    alpha ? (
+      <p>
+        上游用一个固定的标签 <code>{alpha.tag}</code> 发布 Alpha 构建：只保留最新一次，文件名里带提交短哈希。本站核验时的快照是
+        <code>alpha-{alpha.snapshotCommit}</code>，资产更新于 {alpha.assetsUpdatedAt}，共 {alpha.assetCount} 个文件{alpha.hasChecksumsFile ? '，其中包含 checksums.txt' : ''}。因为文件名随每次构建变化，本站不记录也不直链单个
+        Alpha 文件，只链接到<a href={alpha.releaseUrl} rel="noopener external">发行页</a>。
+      </p>
+    ) : (
+      <p>Alpha 信息暂不可用。</p>
+    )
+  }
+  <p>
+    需要注意的一点：上游文档写明它是针对 Alpha 分支编写的。也就是说，文档里出现的字段不一定都已经进入稳定版。遇到“文档里有、稳定版不认”的字段，先核对你的内核版本。稳定版与 Alpha 的逐项对比见<a href="/download/#alpha">下载中心</a>。
+  </p>
+
+  <h2 id="clients">客户端与面板的版本</h2>
+  <p>客户端各自独立发版，内置的内核版本以各自的发行说明为准。下面是本站核验到的情况：</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="客户端与面板版本表">
+    <table>
+      <thead>
+        <tr><th scope="col">项目</th><th scope="col">类型</th><th scope="col">已核验版本</th><th scope="col">发布日期</th><th scope="col">内置内核</th><th scope="col">依据</th></tr>
+      </thead>
+      <tbody>
+        {
+          clients.map((c) => (
+            <tr>
+              <th scope="row"><a href={c.pagePath}>{c.name}</a></th>
+              <td>{c.kindLabel}</td>
+              <td class="mono">{c.rel ? <a href={c.rel.releaseUrl} rel="noopener external">{c.rel.version}</a> : '未核验'}</td>
+              <td>{c.rel?.releaseDate ?? '—'}</td>
+              <td>{c.bundledKernel ?? <span class="muted">未写明</span>}</td>
+              <td>{c.bundledKernelSource}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+  <p>
+    “未写明”不等于“不是最新”，只表示发行说明里没有这项信息，需要你在应用内核对。更完整的差异见<a href="/clients/compatibility/">客户端兼容性对比</a>。
+  </p>
+
+  <h2 id="read">怎样读一份发行说明</h2>
+  <p>上游的发行说明按“新增、修复、维护”分组，每条都很短。读的时候只问一个问题：<strong>这一条会不会改变我现有配置的行为？</strong>以 {SITE.kernelStable} 的几条真实条目为例：</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="发行说明条目解读示例">
+    <table>
+      <thead>
+        <tr><th scope="col">发行说明里的条目（大意）</th><th scope="col">类型</th><th scope="col">谁需要留意</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>规则匹配时域名一律转为小写</td><td>修复</td><td>规则里写了大写域名、或依赖大小写区分的人：之后大小写不再影响匹配</td></tr>
+        <tr><td>修正默认 fake-ip-filter 中一个微软连通性检测主机名的拼写</td><td>修复</td><td>使用 fake-ip 且没有自定义 filter 的 Windows 用户</td></tr>
+        <tr><td>允许在 fake-ip 模式下关闭 redir-host 映射</td><td>新增</td><td>只有主动使用这个新选项的人；不写则行为不变</td></tr>
+        <tr><td>修复 TUN 的若干 IPv6 问题</td><td>修复</td><td>开启了 TUN 并使用 IPv6 的人</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>条目原文与完整列表见<a href={stable?.releaseUrl ?? 'https://github.com/MetaCubeX/mihomo/releases'} rel="noopener external">上游发行说明</a>。本站没有逐条验证这些变更的实际效果，上表只是帮助你判断“与我是否相关”。</p>
+
+  <h2 id="before">升级前核对什么</h2>
+  <ol>
+    <li><strong>记下当前版本</strong>：独立内核运行 <code>mihomo -v</code>；客户端在应用内查看客户端与内核两个版本号。</li>
+    <li><strong>备份</strong>：复制整个配置目录，保留当前的内核文件或安装包。</li>
+    <li><strong>读发行说明</strong>：从你当前版本到目标版本之间的每一版都扫一遍，找与自己配置相关的条目。</li>
+    <li><strong>先检查再替换</strong>：用新版内核对现有配置运行 <code>-t</code> 检查，通过后再正式替换。</li>
+    <li><strong>观察</strong>：升级后发起几条有代表性的请求，确认规则与出口没有变化。</li>
+  </ol>
+  <p>完整流程与回退办法见<a href="/course/update-backup/">更新、备份与回退</a>；从旧名称 Clash Meta 的教程迁移过来，见<a href="/versions/legacy/">旧称与迁移说明</a>。</p>
+
+  <h2 id="log">本站的版本变化记录</h2>
+  {
+    changes.length > 0 ? (
+      <ul>
+        {changes.map((c) => (
+          <li>
+            {c.date}：{c.projectId} 从 {c.from} 更新到 <a href={c.releaseUrl} rel="noopener external">{c.to}</a>
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <p>
+        本站首次建立发行数据快照是在 {kernel?.checkedAt ?? SITE.checkedAt}，之后每次脚本检测到上游稳定版变化，都会在这里追加一条记录，并复核相关页面的“适用版本”。目前还没有后续变化。
+      </p>
+    )
+  }
+  <p class="muted" style="font-size:.9rem">本页不会因为重新构建而更新日期；只有上游版本或本页内容实际变化时才会修改“更新于”。</p>
+</Doc>

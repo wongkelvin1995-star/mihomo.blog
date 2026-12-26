@@ -1,0 +1,69 @@
+{
+  "note": "由 scripts/validate-templates.mjs 生成。result=pass 表示通过 YAML 语法、引用关系与本站安全规则检查；kernelTested 表示 data/kernel-checks.json 里有哈希一致的 mihomo -t 通过记录。没有任何模板启动运行过。",
+  "parser": "yaml 2.9.1",
+  "templates": [
+    {
+      "file": "minimal-local.yaml",
+      "kind": "local-demo",
+      "sha256": "49ddc7b50b1e1836b9463788a26b7bcd4b14e09f09a905d0bf0683ed97bb5889",
+      "result": "pass",
+      "kernelTested": true,
+      "checkedAt": "2026-12-24",
+      "problems": []
+    },
+    {
+      "file": "proxy-groups-demo.yaml",
+      "kind": "placeholder",
+      "sha256": "38801f8133efa90318141f01bc07aeb7619c6f6e80429449d4d77b2fd6a5494b",
+      "result": "pass",
+      "kernelTested": false,
+      "checkedAt": "2026-12-24",
+      "problems": []
+    },
+    {
+      "file": "rules-demo.yaml",
+      "kind": "local-demo",
+      "sha256": "de060874942136f7afc974c56868154c5365edeadd46d92056eecf75e740dc12",
+      "result": "pass",
+      "kernelTested": true,
+      "checkedAt": "2026-12-24",
+      "problems": []
+    },
+    {
+      "file": "dns-fields-demo.yaml",
+      "kind": "placeholder",
+      "sha256": "32db6822d64e105c2f758134854edb9b9eed83bae0ef4c5255244719c86b5744",
+      "result": "pass",
+      "kernelTested": false,
+      "checkedAt": "2026-12-24",
+      "problems": []
+    },
+    {
+      "file": "rule-providers-inline.yaml",
+      "kind": "local-demo",
+      "sha256": "51711ced133a2af8a362903c550c854a70b7a4d67786f4549f9a7a2b59c8ef63",
+      "result": "pass",
+      "kernelTested": true,
+      "checkedAt": "2026-12-24",
+      "problems": []
+    },
+    {
+      "file": "tun-explained.yaml",
+      "kind": "placeholder",
+      "sha256": "0ea79331be8a6e1382da51322dfa49f98961305b4e0f3ad48efc543aafa860bd",
+      "result": "pass",
+      "kernelTested": false,
+      "checkedAt": "2026-12-24",
+      "problems": []
+    },
+    {
+      "file": "override-backup-demo.yaml",
+      "kind": "placeholder",
+      "sha256": "c715c034963f266298eacc2862108b7853d9d3dd6bada9c3a86e7ce7014eda1a",
+      "result": "pass",
+      "kernelTested": false,
+      "checkedAt": "2026-12-24",
+      "problems": []
+    }
+  ]
+}

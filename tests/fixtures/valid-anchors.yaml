@@ -1,0 +1,29 @@
+# 有效：锚点、别名与合并键。p 不是内核字段，只用来承载锚点
+p: &p
+  type: file
+  interval: 3600
+  health-check:
+    enable: true
+    url: "<换成你有权访问的健康检查地址>"
+    interval: 300
+
+mixed-port: 7890
+allow-lan: false
+
+proxy-providers:
+  provider1:
+    <<: *p
+    path: ./providers/provider1.yaml
+  provider2:
+    <<: *p
+    path: ./providers/provider2.yaml
+
+proxy-groups:
+  - name: "手动选择"
+    type: select
+    use: [provider1, provider2]
+    proxies: [DIRECT]
+
+rules:
+  - DOMAIN-SUFFIX,example.org,手动选择
+  - MATCH,DIRECT

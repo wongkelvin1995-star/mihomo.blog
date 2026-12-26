@@ -1,0 +1,224 @@
+---
+import Doc, { type DocMeta } from '../../layouts/Doc.astro';
+import { SITE, STATIC_PAGES } from '../../data/site';
+import { YAML_LIMITS } from '../../lib/yaml-check';
+
+const page = STATIC_PAGES.find((p) => p.path === '/lab/yaml-check/')!;
+const meta: DocMeta = {
+  path: page.path,
+  title: page.title,
+  h1: page.h1,
+  description: page.description,
+  section: 'lab',
+  updated: page.updated,
+  checkedAt: SITE.checkedAt,
+  applies: 'YAML 1.2 语法；字段提示对照 Mihomo ' + SITE.kernelStable,
+  verify: 'tool',
+  sources: ['yaml-lib', 'yaml-spec', 'wiki-syntax', 'mihomo-src-config'],
+  related: ['/config/yaml/', '/troubleshooting/config-error/', '/lab/', '/templates/', '/course/cli/'],
+};
+const headings = [
+  { depth: 2, slug: 'tool', text: '检查工具' },
+  { depth: 2, slug: 'how', text: '怎样使用' },
+  { depth: 2, slug: 'read', text: '怎样读结果' },
+  { depth: 2, slug: 'limits', text: '它不能证明什么' },
+  { depth: 2, slug: 'privacy', text: '隐私与安全设计' },
+  { depth: 2, slug: 'next', text: '语法通过之后' },
+];
+const kb = YAML_LIMITS.maxBytes / 1024;
+---
+
+<Doc meta={meta} headings={headings} article={false}>
+  <p>
+    这是一个 <strong>Mihomo YAML 校验</strong>小工具：把配置文本粘贴进来，在你的浏览器里检查 YAML 语法，指出出错的行和列，并对常见字段给出提示。检查完全在本地完成——内容不会离开这个页面。
+  </p>
+
+  <h2 id="tool">检查工具</h2>
+  <section class="tool" aria-label="YAML 本地语法检查" data-no-copy>
+    <noscript>
+      <p class="notice">这个工具需要浏览器脚本才能运行。没有脚本时，可以阅读下方的使用说明，或直接用内核检查：<code>mihomo -t -d 配置目录</code>。</p>
+    </noscript>
+    <div class="field">
+      <label for="yaml-input">配置文本（建议先把服务器地址、密码与订阅地址换成占位符）</label>
+      <textarea id="yaml-input" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="yaml-limit" placeholder="在这里粘贴 YAML……"></textarea>
+    </div>
+    <p id="yaml-limit" class="muted" style="font-size:.86rem;margin:6px 0 0">
+      上限：{kb} KB、{YAML_LIMITS.maxLines.toLocaleString('en-US')} 行、别名展开 {YAML_LIMITS.maxAliasCount} 次。超过上限不会解析。
+    </p>
+    <div class="tool-actions">
+      <button class="btn btn-primary btn-sm" type="button" id="yaml-run" disabled>检查</button>
+      <button class="btn btn-ghost btn-sm" type="button" data-example="valid" disabled>载入示例：正确的配置</button>
+      <button class="btn btn-ghost btn-sm" type="button" data-example="broken" disabled>载入示例：有语法错误</button>
+      <button class="btn btn-ghost btn-sm" type="button" data-example="risky" disabled>载入示例：有风险设置</button>
+      <button class="btn btn-ghost btn-sm" type="button" id="yaml-clear" disabled>清除输入与结果</button>
+    </div>
+    <div class="tool-output" id="yaml-output" role="status" aria-live="polite" aria-label="检查结果">
+      <p class="muted">结果会显示在这里。</p>
+    </div>
+  </section>
+
+  <h2 id="how">怎样使用</h2>
+  <ol>
+    <li>把配置里的服务器地址、密码、<code>secret</code> 与订阅地址替换成占位符。工具不会上传内容，但养成脱敏的习惯能避免屏幕共享、截图时泄露。</li>
+    <li>粘贴到输入框，点“检查”。也可以先点三个示例按钮，看看正确、出错、有风险设置时结果分别长什么样。</li>
+    <li>按结果里的行号回到你的编辑器修改，再检查一遍。</li>
+    <li>用完点“清除输入与结果”，或者直接关闭页面。</li>
+  </ol>
+
+  <h2 id="read">怎样读结果</h2>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="结果级别说明">
+    <table>
+      <thead>
+        <tr><th scope="col">级别</th><th scope="col">含义</th><th scope="col">该怎么办</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">错误</th>
+          <td>文本不是合法的 YAML，或超过了工具的安全上限</td>
+          <td>必须修改。从<strong>第一条</strong>错误开始改，后面的错误常常是它连带出来的</td>
+        </tr>
+        <tr>
+          <th scope="row">警告</th>
+          <td>语法没问题，但有明显的风险或引用问题：例如允许局域网访问、控制端点没有绑定本机、规则指向了不存在的策略</td>
+          <td>逐条确认是不是你的本意</td>
+        </tr>
+        <tr>
+          <th scope="row">提示</th>
+          <td>可能有问题也可能没有：例如工具不认识的顶层字段、MATCH 不在最后一条</td>
+          <td>看一眼即可；客户端自己的扩展字段、供锚点复用的自定义键都会出现在这里</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p>最常见的三类语法错误：</p>
+  <ul>
+    <li><strong>用了 Tab 缩进</strong>。YAML 的缩进只能用空格。把编辑器设成“按 Tab 键插入空格”。</li>
+    <li><strong>同一层级没有左对齐</strong>，或者冒号后面少了一个空格。</li>
+    <li><strong>值里有特殊字符却没加引号</strong>：含冒号加空格、<code>#</code>，或以 <code>*</code>、<code>&amp;</code>、<code>!</code>、<code>@</code> 开头的值，要用引号包起来。</li>
+  </ul>
+  <p>各种错误的成因与改法见 <a href="/config/yaml/">YAML 基础</a>与<a href="/troubleshooting/config-error/">配置报错</a>。</p>
+
+  <h2 id="limits">它不能证明什么</h2>
+  <div class="notice">
+    <p><strong>语法通过 ≠ 内核接受 ≠ 能够联网。</strong>这个工具只回答第一个问题。</p>
+  </div>
+  <ul>
+    <li>它使用通用的 YAML 解析库，而不是 Mihomo 内核。内核对字段名、取值与类型的要求，只有内核自己说了算。</li>
+    <li>“字段提示”来自一张常见字段表和几条引用关系检查，既不完整，也可能把合法写法标成提示。它不会检查各协议节点的专有字段。</li>
+    <li>它不联网，不会下载规则集合或代理集合，也不会测试任何服务器是否可达。</li>
+    <li>个别边角语法上，通用解析库与内核使用的解析器可能有差异。结论有出入时以内核为准。</li>
+  </ul>
+
+  <h2 id="privacy">隐私与安全设计</h2>
+  <ul>
+    <li><strong>不上传</strong>：页面没有后端。检查由随页面下载的脚本在本地执行，本站的内容安全策略也禁止页面向其他站点发起请求。</li>
+    <li><strong>不保存</strong>：输入不会写入本地存储、Cookie 或网址；刷新或关闭页面后即消失。</li>
+    <li><strong>不记录</strong>：没有针对输入内容的统计或埋点。</li>
+    <li><strong>不执行</strong>：只做解析。YAML 里的自定义标签不会被实例化或执行，只会得到一条警告。</li>
+    <li><strong>有上限</strong>：限制了大小、行数与别名展开次数，防止恶意构造的文本拖垮浏览器。</li>
+    <li><strong>不回显凭据</strong>：结果里只出现字段名、行号与策略名，不会把 <code>secret</code>、密码等字段的值显示出来。</li>
+  </ul>
+
+  <h2 id="next">语法通过之后</h2>
+  <ol>
+    <li>用你安装的那个版本运行 <code>mihomo -t -d 配置目录</code>，让内核检查。参数说明见<a href="/course/cli/">命令行</a>。</li>
+    <li>想知道某个域名会命中哪条规则，试试<a href="/lab/rule-match/">规则匹配模拟</a>。</li>
+    <li>修改前后想知道差了什么，用<a href="/lab/config-diff/">配置差异对比</a>。</li>
+  </ol>
+</Doc>
+
+<script>
+  import { YAML_BROKEN, YAML_RISKY, YAML_VALID } from '../../lib/lab-examples';
+  import { checkYaml, type Issue } from '../../lib/yaml-check';
+
+  const input = document.getElementById('yaml-input') as HTMLTextAreaElement;
+  const output = document.getElementById('yaml-output') as HTMLElement;
+  const run = document.getElementById('yaml-run') as HTMLButtonElement;
+  const clear = document.getElementById('yaml-clear') as HTMLButtonElement;
+  const examples: Record<string, string> = { valid: YAML_VALID, broken: YAML_BROKEN, risky: YAML_RISKY };
+  const LEVEL = { error: '错误', warning: '警告', hint: '提示' } as const;
+
+  // 所有输出都通过 textContent 写入，不把输入当作 HTML 渲染
+  const el = (tag: string, text?: string, cls?: string) => {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
+  };
+
+  function issueItem(issue: Issue) {
+    const li = el('li');
+    const where = issue.line ? `第 ${issue.line} 行${issue.col ? `第 ${issue.col} 列` : ''}：` : '';
+    li.append(el('strong', `${LEVEL[issue.level]}　`), document.createTextNode(where + issue.message));
+    if (issue.line) {
+      li.append(document.createTextNode(' '));
+      const jump = el('button', '定位', 'btn btn-ghost btn-sm') as HTMLButtonElement;
+      jump.type = 'button';
+      jump.addEventListener('click', () => selectLine(issue.line!));
+      li.append(jump);
+    }
+    return li;
+  }
+
+  function selectLine(line: number) {
+    const lines = input.value.split('\n');
+    const start = lines.slice(0, line - 1).reduce((n, l) => n + l.length + 1, 0);
+    input.focus();
+    input.setSelectionRange(start, start + (lines[line - 1]?.length ?? 0));
+    const lineHeight = parseFloat(getComputedStyle(input).lineHeight) || 20;
+    input.scrollTop = Math.max(0, (line - 4) * lineHeight);
+  }
+
+  function render() {
+    output.replaceChildren();
+    let result;
+    try {
+      result = checkYaml(input.value);
+    } catch (err) {
+      output.append(el('p', '检查过程中出现了意外错误，输入没有被处理。可以点“清除输入与结果”后重试。', 'result-err'), el('p', String((err as Error).message), 'muted'));
+      return;
+    }
+    const errors = result.issues.filter((i) => i.level === 'error');
+    const others = result.issues.filter((i) => i.level !== 'error');
+    output.append(
+      result.syntaxOk
+        ? el('p', `YAML 语法检查通过。${others.length ? `另有 ${others.length} 条警告或提示。` : '没有发现需要提示的内容。'}`, 'result-ok')
+        : el('p', `YAML 语法检查未通过：${errors.length} 处错误。请从第一条开始修改。`, 'result-err'),
+    );
+    if (result.issues.length) {
+      const ul = el('ul');
+      for (const issue of result.issues) ul.append(issueItem(issue));
+      output.append(ul);
+    }
+    if (result.summary) {
+      const s = result.summary;
+      output.append(
+        el(
+          'p',
+          `结构概览：顶层字段 ${s.topKeys.length} 个；节点 ${s.proxies}，代理组 ${s.proxyGroups}，规则 ${s.rules}，代理集合 ${s.proxyProviders}，规则集合 ${s.ruleProviders}。`,
+          'muted',
+        ),
+      );
+    }
+    output.append(el('p', '提醒：这只是语法与常见字段的静态检查，不代表内核接受这份配置，更不代表能联网。请再用 mihomo -t 检查。', 'muted'));
+  }
+
+  run.addEventListener('click', render);
+  clear.addEventListener('click', () => {
+    input.value = '';
+    output.replaceChildren(el('p', '已清除。', 'muted'));
+    input.focus();
+  });
+  for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-example]')) {
+    btn.addEventListener('click', () => {
+      input.value = examples[btn.dataset.example!] ?? '';
+      render();
+    });
+    btn.disabled = false;
+  }
+  input.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') render();
+  });
+  run.disabled = false;
+  clear.disabled = false;
+</script>

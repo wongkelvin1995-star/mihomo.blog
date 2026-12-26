@@ -1,0 +1,65 @@
+# ---------------------------------------------------------------------------
+# Mihomo 覆写与备份范例（进阶，占位模板，不能直接运行）
+# 来源：https://mihomo.blog/templates/   文件：override-backup-demo.yaml
+# 适用：Mihomo v1.19.35（稳定版）；字段含义对照上游文档 commit ae1be0ea
+# 验证程度：只做过 YAML 语法验证，未用内核执行
+#
+# 思路：把“会被更新覆盖的内容”（节点列表）放进 proxy-providers，
+#       把“你自己维护的内容”（代理组、规则、覆写）留在主配置里。
+#       这样节点来源更新时，你的规则与命名调整不会丢。
+# 为什么不能直接运行：
+#   ./providers/my-nodes.yaml 是你需要自己准备的本地节点文件（内容为 proxies: 列表）。
+#   这里使用 type: file，不包含任何远程地址；远程来源的写法见注释。
+# 备份建议（每次改动前）：
+#   1. 复制整个配置目录，目录名带上日期；
+#   2. 记下当前内核版本（mihomo -v 的输出）；
+#   3. 改动后用 https://mihomo.blog/lab/config-diff/ 对比新旧文件。
+# 回退：停掉内核，把备份目录复制回去，再启动。
+# ---------------------------------------------------------------------------
+
+mixed-port: 7890
+allow-lan: false
+mode: rule
+log-level: info
+
+proxy-providers:
+  my-nodes:
+    type: file
+    path: ./providers/my-nodes.yaml   # 必须位于配置目录或 SAFE_PATHS 允许的目录内
+
+    # 远程来源的写法（已注释）。地址本身就是凭据，不要提交到任何公开位置。
+    # type: http
+    # url: "<你的配置地址>"
+    # interval: 86400                 # 更新间隔，单位秒
+    # proxy: DIRECT                   # 通过哪个出站去下载
+
+    # 健康检查：地址必须是你有权访问、允许被探测的端点。
+    health-check:
+      enable: true
+      url: "<换成你有权访问的健康检查地址>"
+      interval: 300
+      timeout: 5000
+      lazy: true
+
+    # 只保留名称匹配的节点 / 排除名称匹配的节点（关键字或正则）。
+    filter: "(?i)example"
+    exclude-filter: "(?i)expired|test"
+
+    # 覆写：对集合里的每个节点统一调整，来源更新后依然生效。
+    override:
+      additional-prefix: "[自用] "   # 给节点名加固定前缀
+      udp: true                      # 统一开启 UDP（节点本身不支持时无效）
+
+proxy-groups:
+  # use：引入整个集合；proxies：引入单个节点、其他组或内置出站。
+  - name: "手动选择"
+    type: select
+    use:
+      - my-nodes
+    proxies:
+      - DIRECT
+
+rules:
+  # 自己维护的规则写在主配置里，不随节点来源更新而变化。
+  - DOMAIN-SUFFIX,example.org,手动选择
+  - MATCH,DIRECT

@@ -1,0 +1,67 @@
+# ---------------------------------------------------------------------------
+# Mihomo DNS 字段学习示例（占位模板，不能直接运行）
+# 来源：https://mihomo.blog/templates/   文件：dns-fields-demo.yaml
+# 适用：Mihomo v1.19.35（稳定版）；字段含义对照上游文档 commit ae1be0ea
+# 验证程度：只做过 YAML 语法验证，未用内核执行
+#
+# 用途：对照阅读 dns 段各字段的位置与写法。
+# 重要提示：
+#   1. dns.enable 默认是 false，本文件也保持 false——此时内核使用系统解析。
+#   2. 如果把 enable 改成 true 却不写 nameserver，内核会使用内置的公共 DNS
+#      服务器（v1.19.35 源码默认值含 doh.pub 与 223.5.5.5），也就是向第三方
+#      发送你的查询。启用前请先决定你信任哪些解析服务器。
+#   3. 所有 <...> 都是占位符，必须替换。
+# 回退：把 enable 改回 false 并重启内核，解析行为即恢复为系统解析。
+# ---------------------------------------------------------------------------
+
+mixed-port: 7890
+allow-lan: false
+mode: rule
+log-level: info
+
+dns:
+  enable: false                 # 改为 true 之前，先把下面的占位符全部替换
+
+  # 内置 DNS 服务的监听地址。只需要给本机用时绑定 127.0.0.1，
+  # 不要照抄网上示例里的 0.0.0.0（那会向局域网开放）。
+  listen: 127.0.0.1:1053
+
+  ipv6: false                   # 是否解析 AAAA；false 时对 AAAA 返回空结果（默认 false）
+
+  # 解析处理模式：redir-host（默认）或 fake-ip。区别见 /config/dns/fake-ip/
+  enhanced-mode: redir-host
+  fake-ip-range: 198.18.0.1/16  # 仅 fake-ip 模式使用；198.18.0.0/15 是保留的测试网段
+
+  # fake-ip 模式下不下发假地址的域名（黑名单模式）。"+." 匹配根域及所有子域。
+  fake-ip-filter-mode: blacklist
+  fake-ip-filter:
+    - "*.lan"
+    - "+.local"
+
+  use-hosts: true               # 是否使用配置里的 hosts（默认 true）
+  use-system-hosts: true        # 是否读取系统 hosts 文件（默认 true）
+
+  # 用来解析“DNS 服务器自己的域名”，只能写 IP。
+  default-nameserver:
+    - "<你信任的 DNS 服务器 IP>"
+
+  # 默认解析服务器。写法可以是 IP、tls://、https://、quic:// 或 system。
+  nameserver:
+    - "<你选择并信任的 DNS 地址，例如 https://dns.example.com/dns-query>"
+
+  # 指定域名走指定服务器，优先于 nameserver。
+  nameserver-policy:
+    "+.corp.example.com": "<你的内网 DNS 服务器 IP>"
+
+  # 只用来解析代理节点的域名，避免“要先连上代理才能解析代理域名”的循环。
+  proxy-server-nameserver:
+    - "<用于解析节点域名的 DNS 地址>"
+
+  # 只用于直连出口的解析；system 表示交给操作系统。
+  direct-nameserver:
+    - system
+
+proxies: []
+proxy-groups: []
+rules:
+  - MATCH,DIRECT

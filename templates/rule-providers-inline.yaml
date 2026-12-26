@@ -1,0 +1,66 @@
+# ---------------------------------------------------------------------------
+# Mihomo 规则集合结构示例（本地演示，使用 inline 类型）
+# 来源：https://mihomo.blog/templates/   文件：rule-providers-inline.yaml
+# 适用：Mihomo v1.19.35（稳定版）；字段含义对照上游文档 commit ae1be0ea
+#       inline 类型出现在上游文档中，旧版本内核可能不支持，请以你的版本为准
+# 验证程度：已通过 YAML 语法检查与内核配置检查（mihomo -t，v1.19.35，2026-12-24）；
+#           这只说明内核接受这份配置，没有启动运行，也没有做联网测试
+#
+# 用途：在完全离线的情况下看清三件事——
+#   1. rule-providers 怎么定义；2. behavior 与内容格式怎么对应；
+#   3. 必须在 rules 里用 RULE-SET 引用，集合才会参与匹配。
+# 运行影响：inline 集合的内容直接写在配置里，不会联网下载任何规则文件。
+# 回退：结束内核即可。
+# ---------------------------------------------------------------------------
+
+mixed-port: 7890
+allow-lan: false
+mode: rule
+log-level: info
+
+proxies: []
+proxy-groups: []
+
+rule-providers:
+  # behavior: domain —— 内容是域名（可用通配符），不写规则类型。
+  #   "+.example.org" 匹配 example.org 及其所有子域；
+  #   ".example.net"  匹配所有子域，但不含 example.net 本身。
+  demo-domains:
+    type: inline
+    behavior: domain
+    payload:
+      - "+.example.org"
+      - ".example.net"
+      - "static.example.com"
+
+  # behavior: ipcidr —— 内容是 IP 段。
+  demo-cidrs:
+    type: inline
+    behavior: ipcidr
+    payload:
+      - "192.0.2.0/24"
+      - "198.51.100.0/24"
+
+  # behavior: classical —— 内容是完整的规则（类型,内容），不写策略。
+  demo-classical:
+    type: inline
+    behavior: classical
+    payload:
+      - "DOMAIN-KEYWORD,tracker"
+      - "DST-PORT,6881-6889"
+
+  # 远程集合长这样（已注释；启用即表示你信任并定期拉取该地址的内容）：
+  # remote-example:
+  #   type: http
+  #   behavior: domain
+  #   format: yaml                      # yaml / text / mrs，默认 yaml
+  #   url: "<你信任的规则文件地址>"
+  #   path: ./rules/remote-example.yaml # 必须位于配置目录或 SAFE_PATHS 内
+  #   interval: 86400                   # 更新间隔，单位秒
+
+rules:
+  # 只定义不引用，集合不会生效。引用格式：RULE-SET,集合名,策略
+  - RULE-SET,demo-classical,REJECT
+  - RULE-SET,demo-domains,DIRECT
+  - RULE-SET,demo-cidrs,DIRECT,no-resolve
+  - MATCH,DIRECT

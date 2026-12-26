@@ -1,0 +1,214 @@
+---
+import Doc, { type DocMeta } from '../../layouts/Doc.astro';
+import { SITE, STATIC_PAGES } from '../../data/site';
+import { RULES_SAMPLE, RULES_SAMPLE_HOSTS } from '../../lib/lab-examples';
+import { MAX_RULES, SIMULATED_TYPES, normalizeHost, parseRules, simulate } from '../../lib/rule-match';
+
+const page = STATIC_PAGES.find((p) => p.path === '/lab/rule-match/')!;
+const meta: DocMeta = {
+  path: page.path,
+  title: page.title,
+  h1: page.h1,
+  description: page.description,
+  section: 'lab',
+  updated: page.updated,
+  checkedAt: SITE.checkedAt,
+  applies: '规则语义对照 Mihomo ' + SITE.kernelStable + ' 文档',
+  verify: 'tool',
+  sources: ['wiki-rules', 'mihomo-release-stable'],
+  related: ['/config/rules/', '/troubleshooting/rule-not-matched/', '/config/rule-providers/', '/lab/', '/templates/'],
+};
+const headings = [
+  { depth: 2, slug: 'tool', text: '模拟器' },
+  { depth: 2, slug: 'example', text: '示例规则的预期结果' },
+  { depth: 2, slug: 'how', text: '怎样使用' },
+  { depth: 2, slug: 'scope', text: '模拟范围与真实内核的差别' },
+  { depth: 2, slug: 'privacy', text: '隐私' },
+];
+
+// 用与页面脚本相同的函数，在构建时算出示例的结果，保证没有脚本时也能看到真实的模拟输出
+const { rules } = parseRules(RULES_SAMPLE);
+const worked = RULES_SAMPLE_HOSTS.map((host) => {
+  const r = simulate(rules, normalizeHost(host).host);
+  const step = r.trace.find((s) => s.outcome === 'hit');
+  return { host, hit: r.hit, uncertain: r.uncertain, explain: step?.explain ?? '' };
+});
+---
+
+<Doc meta={meta} headings={headings} article={false}>
+  <p>
+    <strong>Mihomo 规则匹配</strong>的核心只有一句话：自上而下逐条比较，第一条命中的规则生效。这个模拟器让你输入一组规则和一个域名，看清楚是哪一行先命中、为什么命中，以及哪些规则它根本没有模拟。全部在浏览器本地运行。
+  </p>
+
+  <h2 id="tool">模拟器</h2>
+  <section class="tool" aria-label="规则匹配模拟器" data-no-copy>
+    <noscript>
+      <p class="notice">这个工具需要浏览器脚本才能交互。没有脚本时，下方“示例规则的预期结果”一节给出了同一套算法在构建时算出的结果。</p>
+    </noscript>
+    <div class="tool-cols">
+      <div class="field">
+        <label for="rule-input">规则列表（每行一条，可以直接粘贴配置里的 rules 段）</label>
+        <textarea id="rule-input" spellcheck="false" autocomplete="off" autocapitalize="off">{RULES_SAMPLE}</textarea>
+      </div>
+      <div>
+        <div class="field">
+          <label for="host-input">要测试的域名</label>
+          <input id="host-input" type="text" inputmode="url" spellcheck="false" autocomplete="off" autocapitalize="off" value="www.example.com" />
+        </div>
+        <div class="tool-actions">
+          <button class="btn btn-primary btn-sm" type="button" id="rule-run" disabled>模拟匹配</button>
+          <button class="btn btn-ghost btn-sm" type="button" id="rule-reset" disabled>恢复示例</button>
+          <button class="btn btn-ghost btn-sm" type="button" id="rule-clear" disabled>清除</button>
+        </div>
+        <p class="muted" style="font-size:.86rem">
+          只模拟 {SIMULATED_TYPES.map((t, i) => <>{i > 0 && '、'}<code>{t}</code></>)}。最多处理 {MAX_RULES} 条规则。
+        </p>
+        <div class="tool-output" id="rule-output" role="status" aria-live="polite" aria-label="模拟结果">
+          <p class="muted">结果会显示在这里。</p>
+        </div>
+      </div>
+    </div>
+    <h3 style="margin-top:var(--space-5)">逐条过程</h3>
+    <ol class="rule-trace" id="rule-trace" aria-label="逐条匹配过程"><li class="skip">运行一次模拟后，这里会列出每条规则的比较结果。</li></ol>
+  </section>
+
+  <h2 id="example">示例规则的预期结果</h2>
+  <p>输入框里预置的五条规则，与模板库的<a href="/templates/">规则匹配学习示例</a>一致。下表由同一套模拟算法在构建页面时算出：</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="示例规则的模拟结果">
+    <table>
+      <thead>
+        <tr><th scope="col">测试域名</th><th scope="col">命中的规则</th><th scope="col">模拟出口</th><th scope="col">原因</th><th scope="col">是否确定</th></tr>
+      </thead>
+      <tbody>
+        {
+          worked.map((w) => (
+            <tr>
+              <th scope="row" class="mono">{w.host}</th>
+              <td class="mono">{w.hit ? `第 ${w.hit.line - 1} 条　${w.hit.raw}` : '无'}</td>
+              <td>{w.hit?.policy ?? '—'}</td>
+              <td>{w.explain}</td>
+              <td>{w.uncertain ? '不确定：命中前跳过了未模拟的规则' : '确定'}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+  <p>
+    注意 <code>notexample.com</code>：它的结尾虽然是 <code>example.com</code>，却不是它的子域，所以不会被 <code>DOMAIN-SUFFIX,example.com</code> 命中。再注意 <code>notexample.com</code> 与 <code>unrelated.example.org</code> 为什么“不确定”——它们一路走到了
+    <code>MATCH</code>，途中经过了一条本工具不模拟的 <code>IP-CIDR</code> 规则。真实内核在那里会比较目标 IP，结果可能不同。
+  </p>
+  <p>想体会顺序的影响，把前两条规则对调再测 <code>ads.example.com</code>：它会先被范围更宽的后缀规则命中，后面的完整域名规则再也没有机会。</p>
+
+  <h2 id="how">怎样使用</h2>
+  <ol>
+    <li>在左边粘贴规则。可以带 <code>rules:</code> 这一行和每条前面的 <code>- </code>，也可以只贴规则本身；<code>#</code> 开头的注释会被忽略。</li>
+    <li>在右边输入一个域名。粘贴完整网址也可以，工具只取其中的主机名。</li>
+    <li>点“模拟匹配”，看结论和下方的逐条过程：<strong>命中</strong>、未命中、<strong>未模拟</strong>、格式有误、未到达。</li>
+    <li>修改规则顺序再测一次，对比差别。</li>
+  </ol>
+  <p>规则里有多余的空格、全角逗号或少了策略名，会被标成“格式有误”。这类问题也可以先用 <a href="/lab/yaml-check/">YAML 语法检查</a>过一遍。</p>
+
+  <h2 id="scope">模拟范围与真实内核的差别</h2>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="模拟范围">
+    <table>
+      <thead>
+        <tr><th scope="col">项目</th><th scope="col">本工具</th><th scope="col">真实内核</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">DOMAIN / DOMAIN-SUFFIX / DOMAIN-KEYWORD / MATCH</th><td>模拟，域名先转为小写</td><td>语义相同（依据上游文档；{SITE.kernelStable} 起匹配时域名一律转小写）</td></tr>
+        <tr><th scope="row">IP-CIDR、GEOIP、IP-ASN 等目标 IP 规则</th><td>不模拟，标为“未模拟”</td><td>需要目标 IP，可能为此触发 DNS 解析</td></tr>
+        <tr><th scope="row">GEOSITE、RULE-SET</th><td>不模拟</td><td>依赖本地数据文件或规则集合的内容</td></tr>
+        <tr><th scope="row">进程、来源地址、端口、入站类规则</th><td>不模拟</td><td>依赖连接的元信息</td></tr>
+        <tr><th scope="row">DOMAIN-WILDCARD、DOMAIN-REGEX、AND / OR / NOT、SUB-RULE</th><td>不模拟</td><td>以内核实现为准</td></tr>
+        <tr><th scope="row">DNS、fake-ip、嗅探</th><td>完全不涉及</td><td>决定了请求在内核眼里“有没有域名”</td></tr>
+        <tr><th scope="row">代理组如何选节点</th><td>只显示规则写的策略名</td><td>策略是组时，还要由组的类型决定最终出口</td></tr>
+        <tr><th scope="row">UDP 遇到不支持 UDP 的节点</th><td>不涉及</td><td>会继续向下匹配</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="notice">
+    <p>
+      只要命中点之前存在“未模拟”的规则，工具就会把结论标为<strong>不确定</strong>。模拟结果是帮助理解顺序的教学演示，不是你设备上的实际命中记录；实际情况要看内核的连接记录与日志，见<a href="/troubleshooting/rule-not-matched/">规则不生效</a>。
+    </p>
+  </div>
+
+  <h2 id="privacy">隐私</h2>
+  <p>规则与域名只在本页的脚本里处理：不上传、不写入本地存储、不放进网址，也没有针对输入的统计。输入内容始终按纯文本显示，不会被当作网页代码渲染。关闭或刷新页面后即消失。</p>
+</Doc>
+
+<script>
+  import { RULES_SAMPLE } from '../../lib/lab-examples';
+  import { normalizeHost, parseRules, simulate, type StepOutcome } from '../../lib/rule-match';
+
+  const rulesEl = document.getElementById('rule-input') as HTMLTextAreaElement;
+  const hostEl = document.getElementById('host-input') as HTMLInputElement;
+  const out = document.getElementById('rule-output') as HTMLElement;
+  const trace = document.getElementById('rule-trace') as HTMLElement;
+  const runBtn = document.getElementById('rule-run') as HTMLButtonElement;
+  const resetBtn = document.getElementById('rule-reset') as HTMLButtonElement;
+  const clearBtn = document.getElementById('rule-clear') as HTMLButtonElement;
+
+  const LABEL: Record<StepOutcome, string> = { hit: '命中', miss: '未命中', unsupported: '未模拟', invalid: '格式有误', 'not-reached': '未到达' };
+  const CLASS: Record<StepOutcome, string> = { hit: 'hit', miss: 'skip', unsupported: 'unsupported', invalid: 'unsupported', 'not-reached': 'skip' };
+  const el = (tag: string, text?: string, cls?: string) => {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
+  };
+
+  function run() {
+    out.replaceChildren();
+    trace.replaceChildren();
+    const host = normalizeHost(hostEl.value);
+    const { rules, truncated } = parseRules(rulesEl.value);
+    if (rules.length === 0) {
+      out.append(el('p', '没有读到任何规则。请每行写一条，例如 DOMAIN-SUFFIX,example.com,DIRECT', 'result-err'));
+      return;
+    }
+    if (!host.ok) {
+      out.append(el('p', host.message ?? '域名无效', 'result-err'));
+      return;
+    }
+    const result = simulate(rules, host.host);
+    if (result.hit) {
+      out.append(
+        el('p', `${result.host} → 第 ${result.hit.line} 行命中`, 'result-ok'),
+        el('p', result.hit.raw, 'mono'),
+        el('p', `模拟出口（规则写的策略名）：${result.hit.policy}`),
+      );
+    } else {
+      out.append(el('p', `${result.host} 没有命中任何一条被模拟的规则`, 'result-err'), el('p', '列表里没有 MATCH 兜底。真实内核对未命中请求的处理以内核为准，建议显式写一条 MATCH。', 'muted'));
+    }
+    if (result.uncertain) {
+      out.append(el('p', `不确定：在此之前跳过了 ${result.skippedUnsupported} 条本工具不模拟的规则，真实内核可能在那里就已经命中。`, 'result-err'));
+    }
+    if (result.skippedInvalid) out.append(el('p', `有 ${result.skippedInvalid} 条规则格式有误，已跳过，见下方逐条过程。`, 'muted'));
+    if (truncated) out.append(el('p', '规则过多，只处理了前面的一部分。', 'muted'));
+    out.append(el('p', '这是离线模拟：不涉及 DNS、IP、规则集合与代理组的选择。', 'muted'));
+
+    for (const step of result.trace) {
+      const li = el('li', undefined, CLASS[step.outcome]);
+      li.append(el('strong', `[${LABEL[step.outcome]}] `), document.createTextNode(`第 ${step.rule.line} 行　${step.rule.raw}`));
+      if (step.explain && step.outcome !== 'not-reached') li.append(el('div', step.explain, 'muted'));
+      trace.append(li);
+    }
+  }
+
+  runBtn.addEventListener('click', run);
+  hostEl.addEventListener('keydown', (e) => e.key === 'Enter' && run());
+  resetBtn.addEventListener('click', () => {
+    rulesEl.value = RULES_SAMPLE;
+    hostEl.value = 'www.example.com';
+    run();
+  });
+  clearBtn.addEventListener('click', () => {
+    rulesEl.value = '';
+    hostEl.value = '';
+    out.replaceChildren(el('p', '已清除。', 'muted'));
+    trace.replaceChildren();
+    rulesEl.focus();
+  });
+  for (const b of [runBtn, resetBtn, clearBtn]) b.disabled = false;
+</script>

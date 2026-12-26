@@ -1,0 +1,61 @@
+# ---------------------------------------------------------------------------
+# Mihomo TUN 与系统代理：字段解释与安全选择（说明用模板，TUN 保持关闭）
+# 来源：https://mihomo.blog/templates/   文件：tun-explained.yaml
+# 适用：Mihomo v1.19.35（稳定版）；字段含义对照上游文档 commit ae1be0ea
+# 验证程度：只做过 YAML 语法验证，未用内核执行
+#
+# 这份文件故意保持 tun.enable: false ——
+#   TUN 会创建虚拟网卡并修改系统路由，需要管理员或 root 权限，
+#   配错时可能让整台设备断网。请先读完 https://mihomo.blog/config/tun/
+#   并确认“系统代理方式已经能正常工作”，再考虑开启。
+#
+# 开启前的检查清单：
+#   [ ] 已备份当前可用的配置文件
+#   [ ] 知道怎样关闭 TUN / 结束内核，以及怎样查看系统路由表
+#   [ ] 设备上没有同时运行其他 VPN 或虚拟网卡软件
+#   [ ] 已启用并配置好 dns 段（TUN 通常需要内核接管 DNS）
+# 回退：把 enable 改回 false 并重启内核；路由未恢复时重启网络或系统。
+# ---------------------------------------------------------------------------
+
+mixed-port: 7890
+allow-lan: false
+mode: rule
+log-level: info
+
+tun:
+  enable: false                 # 默认 false。不要在没读完说明的情况下改成 true
+
+  # 协议栈：system / gvisor / mixed / mips。v1.19.35 源码默认值为 mips。
+  # 上游文档：系统防火墙开启时，system 与 mixed 可能需要放行内核程序。
+  stack: mips
+
+  # 自动添加系统路由，把流量导入虚拟网卡（默认 true）。
+  auto-route: true
+
+  # 自动选择出口网卡（默认 true）。多网卡设备建议改为手动指定出口。
+  auto-detect-interface: true
+
+  # 把匹配到的 DNS 请求交给内核的 dns 模块处理。
+  # 上游文档警告：macOS / Windows 无法自动劫持发往局域网的 DNS 请求；
+  #               Android 开启“私人 DNS”时无法自动劫持。
+  dns-hijack:
+    - any:53
+    - tcp://any:53
+
+  # 严格路由：在 Windows 上用于阻止系统的多网卡并行解析造成的 DNS 泄露，
+  # 上游文档同时提示它可能让 VirtualBox 等软件在某些情况下异常。
+  strict-route: false
+
+  # 不经过 TUN 的目标网段：把你的局域网段写在这里，保证本地设备与路由器管理页可达。
+  route-exclude-address:
+    - 192.168.0.0/16
+    - 10.0.0.0/8
+    - 172.16.0.0/12
+
+# 作为对照：系统代理方式不需要 tun 段，只要有上面的 mixed-port，
+# 再在系统或应用里把代理指向 127.0.0.1:7890 即可，影响范围小、最容易回退。
+
+proxies: []
+proxy-groups: []
+rules:
+  - MATCH,DIRECT

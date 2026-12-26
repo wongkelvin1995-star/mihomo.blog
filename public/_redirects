@@ -1,0 +1,22 @@
+# Cloudflare Pages 重定向规则（路径级）。
+# 域名级的 http→https 与 www→根域名跳转需要在 Cloudflare 控制台配置，见 README 的“上线步骤”。
+
+# /blog/ 目前会与课程目录重复，统一指向课程路线；等有独立专题文章后再启用
+/blog        /course/   301
+/blog/       /course/   301
+/blog/*      /course/   301
+
+# 常见的别名与旧式路径
+/downloads   /download/         301
+/downloads/  /download/         301
+/tutorial    /course/           301
+/tutorial/   /course/           301
+/docs        /config/           301
+/docs/       /config/           301
+/faq         /troubleshooting/  301
+/faq/        /troubleshooting/  301
+/tools       /lab/              301
+/tools/      /lab/              301
+/sitemap     /sitemap.xml       301
+/feed        /rss.xml           301
+/feed/       /rss.xml           301

@@ -1,0 +1,126 @@
+---
+/**
+ * 已核验发行资产表。数据全部来自 data/releases.json（scripts/update-releases.mjs 抓取的 GitHub API 快照）。
+ * 只有通过地址校验的资产才显示为“下载”，否则只给发行页链接。
+ */
+import releases from '../../data/releases.json';
+
+interface Props {
+  projectId?: string;
+  /** 只显示某个系统：windows / darwin / linux / android / freebsd */
+  platform?: string;
+  /** 是否输出 data-* 属性供下载中心的筛选器使用 */
+  filterable?: boolean;
+  caption?: string;
+}
+
+const { projectId = 'mihomo', platform, filterable = false, caption } = Astro.props;
+const project = (releases.projects as Record<string, any>)[projectId];
+const stable = project?.stable;
+const assets: any[] = (stable?.assets ?? []).filter((a: any) => !platform || a.platform === platform);
+
+const PLATFORM_LABEL: Record<string, string> = {
+  windows: 'Windows',
+  darwin: 'macOS',
+  linux: 'Linux',
+  android: 'Android',
+  freebsd: 'FreeBSD',
+  other: '其他',
+};
+const mb = (n: number | null) => (n ? `${(n / 1024 / 1024).toFixed(1)} MB` : '—');
+const showPlatform = !platform;
+---
+
+{
+  !stable ? (
+    <div class="notice">
+      <p>
+        暂时没有 {projectId} 的发行快照（上次抓取失败）。请直接到
+        <a href={project?.releasesUrl ?? project?.repoUrl} rel="noopener external">
+          上游发行页
+        </a>
+        查看。
+      </p>
+    </div>
+  ) : (
+    <>
+      {project.stale && (
+        <div class="notice">
+          <p>
+            最近一次抓取失败，下表是 {project.checkedAt} 的快照，可能不是最新。请以
+            <a href={stable.releaseUrl} rel="noopener external">
+              上游发行页
+            </a>
+            为准。
+          </p>
+        </div>
+      )}
+      <div class="table-wrap" tabindex="0" role="region" aria-label={caption ?? '发行资产表（内容较宽时可横向滚动）'}>
+        <table data-assets data-asset-table={filterable ? '' : undefined}>
+          <caption class="sr-only">
+            {caption ?? `${stable.version} 发行资产`}（核验于 {project.checkedAt}）
+          </caption>
+          <colgroup>
+            {showPlatform && <col style="width:8%" />}
+            <col style="width:8%" />
+            <col style="width:11%" />
+            <col style="width:9%" />
+            <col style={showPlatform ? 'width:31%' : 'width:36%'} />
+            <col style="width:8%" />
+            <col style={showPlatform ? 'width:25%' : 'width:28%'} />
+          </colgroup>
+          <thead>
+            <tr>
+              {showPlatform && <th scope="col">系统</th>}
+              <th scope="col">架构</th>
+              <th scope="col">变体</th>
+              <th scope="col">类型</th>
+              <th scope="col">文件</th>
+              <th scope="col">大小</th>
+              <th scope="col">SHA-256</th>
+            </tr>
+          </thead>
+          <tbody>
+            {assets.map((a) => (
+              <tr data-platform={a.platform} data-arch={a.arch} data-type={a.packageType} data-variant={a.variant || 'default'}>
+                {showPlatform && <td>{PLATFORM_LABEL[a.platform] ?? a.platform}</td>}
+                <td>
+                  <code>{a.archLabel ?? a.arch}</code>
+                </td>
+                <td>{a.variant ? <code>{a.variant}</code> : <span class="muted">默认</span>}</td>
+                <td>
+                  <code>.{a.packageType}</code>
+                </td>
+                <td>
+                  {a.downloadUrl ? (
+                    <a href={a.downloadUrl} rel="noopener external nofollow" title={`从 GitHub 下载 ${a.assetName}`}>
+                      下载 <span class="mono">{a.assetName}</span>
+                    </a>
+                  ) : (
+                    <>
+                      <span class="mono">{a.assetName}</span>（
+                      <a href={stable.releaseUrl} rel="noopener external">
+                        查看发行页
+                      </a>
+                      ）
+                    </>
+                  )}
+                </td>
+                <td style="white-space:nowrap">{mb(a.size)}</td>
+                <td>{a.sha256 ? <span class="hash">{a.sha256}</span> : <span class="muted">上游未提供</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="muted" style="font-size:.88rem">
+        共 {assets.length} 个文件，来自
+        <a href={stable.releaseUrl} rel="noopener external">
+          {stable.version} 发行页
+        </a>
+        （发布于 {stable.releaseDate}，本站核验于 {project.checkedAt}）。链接直达 github.com，本站不托管、不镜像任何文件；SHA-256 取自 GitHub API 的 digest
+        字段，下载后请在本机重新计算并比对。
+      </p>
+    </>
+  )
+}

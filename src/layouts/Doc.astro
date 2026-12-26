@@ -1,0 +1,374 @@
+---
+/**
+ * 教程 / 手册 / 工具页的统一布局：
+ * 左侧栏目或课程目录，中间正文，右侧本页目录（窄屏折叠），底部来源、知识检查、上一课/下一课。
+ */
+import Base from './Base.astro';
+import sourcesData from '../../data/sources.json';
+import { COURSE, LABELS, SECTIONS, SITE, courseLevelOf, type SectionKey } from '../data/site';
+import { getAllPages, neighbors, sectionPages } from '../lib/pages';
+import { articleLd, breadcrumbLd, faqLd, webPageLd, type Crumb } from '../lib/seo';
+
+export interface DocMeta {
+  path: string;
+  title: string;
+  h1: string;
+  description: string;
+  section: SectionKey;
+  updated: string;
+  published?: string;
+  checkedAt?: string;
+  applies?: string;
+  verify?: 'source' | 'syntax' | 'kernel' | 'concept' | 'tool';
+  duration?: number;
+  prereqs?: string[];
+  goals?: string[];
+  sources?: string[];
+  related?: string[];
+  quiz?: { q: string; a: string }[];
+  faq?: { q: string; a: string }[];
+}
+
+interface Heading {
+  depth: number;
+  slug: string;
+  text: string;
+}
+
+interface Props {
+  meta: DocMeta;
+  headings?: Heading[];
+  /** 正文是否取消阅读宽度限制（含宽表格或工具的页面） */
+  wide?: boolean;
+  /** 输出 Article 结构化数据（教程与手册）；否则输出 WebPage */
+  article?: boolean;
+  extraLd?: object[];
+  noindex?: boolean;
+}
+
+const { meta, headings = [], wide = false, article = true, extraLd = [], noindex = false } = Astro.props;
+
+const all = await getAllPages();
+const byPath = new Map(all.map((p) => [p.path, p]));
+const label = (path: string) => LABELS[path] ?? byPath.get(path)?.h1 ?? path;
+const exists = (path: string) => byPath.has(path);
+
+// 面包屑
+const crumbs: Crumb[] = [{ name: '首页', path: '/' }];
+const sec = SECTIONS[meta.section];
+if (meta.section !== 'support' && sec.href !== meta.path) crumbs.push({ name: sec.label, path: sec.href });
+const segments = meta.path.split('/').filter(Boolean);
+if (segments.length > 2) {
+  const parent = '/' + segments.slice(0, -1).join('/') + '/';
+  if (exists(parent) && parent !== sec.href) crumbs.push({ name: label(parent), path: parent });
+}
+crumbs.push({ name: label(meta.path), path: meta.path });
+
+// 侧栏
+const isCourseSection = meta.section === 'course';
+const sidePages = sectionPages(all, meta.section);
+const level = courseLevelOf(meta.path);
+const lessonIndex = level ? level.lessons.indexOf(meta.path) : -1;
+const nav = neighbors(all, meta.path, meta.section);
+
+const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
+
+// 来源
+const sourceIndex = new Map((sourcesData.sources as any[]).map((s) => [s.sourceId, s]));
+const sources = (meta.sources ?? []).map((id) => {
+  const s = sourceIndex.get(id);
+  if (!s) throw new Error(`${meta.path}: sources 中的 "${id}" 不在 data/sources.json 里`);
+  return s;
+});
+
+const prereqs = (meta.prereqs ?? []).filter((p) => {
+  if (!exists(p)) throw new Error(`${meta.path}: prereqs 指向不存在的页面 ${p}`);
+  return true;
+});
+const related = (meta.related ?? []).filter((p) => {
+  if (!exists(p) && p !== '/search/') throw new Error(`${meta.path}: related 指向不存在的页面 ${p}`);
+  return p !== meta.path;
+});
+
+const VERIFY_TEXT: Record<string, string> = {
+  source: '已对照上游文档与源码核验 · 未做联网实测',
+  syntax: '示例仅做过 YAML 语法验证 · 未用内核执行',
+  kernel: '演示模板已过内核 -t 检查 · 占位模板仅语法验证 · 未启动运行',
+  concept: '概念说明 · 不含可执行内容',
+  tool: '浏览器本地工具 · 结果仅为模拟',
+};
+
+const published = meta.published ?? meta.updated;
+const jsonLd: object[] = [
+  breadcrumbLd(crumbs),
+  article
+    ? articleLd({ path: meta.path, headline: meta.h1, description: meta.description, published, updated: meta.updated })
+    : webPageLd({ path: meta.path, title: meta.title, description: meta.description, updated: meta.updated }),
+  ...(meta.faq && meta.faq.length > 0 ? [faqLd(meta.faq)] : []),
+  ...extraLd,
+];
+---
+
+<Base title={meta.title} description={meta.description} path={meta.path} ogType={article ? 'article' : 'website'} jsonLd={jsonLd} noindex={noindex}>
+  <div class="container doc-shell">
+    <aside class="doc-side" aria-label="栏目目录">
+      <nav aria-label={isCourseSection ? '课程目录' : `${sec.label}目录`}>
+        {
+          isCourseSection ? (
+            <>
+              <p class="side-title">
+                <a href="/course/">课程路线</a>
+              </p>
+              {COURSE.map((lv) => (
+                <>
+                  <p class="side-title">
+                    {lv.id} · {lv.name}
+                  </p>
+                  <ul class="side-list">
+                    {lv.lessons.filter(exists).map((p) => (
+                      <li>
+                        <a href={p} aria-current={p === meta.path ? 'page' : undefined}>
+                          {label(p)}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ))}
+            </>
+          ) : (
+            <>
+              <p class="side-title">{sec.label}</p>
+              <ul class="side-list">
+                {sidePages.map((p) => (
+                  <li>
+                    <a href={p.path} aria-current={p.path === meta.path ? 'page' : undefined}>
+                      {label(p.path)}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              {level && (
+                <>
+                  <p class="side-title">所在课程</p>
+                  <ul class="side-list">
+                    <li>
+                      <a href="/course/">
+                        {level.id} · {level.name}
+                        {lessonIndex >= 0 ? `（第 ${lessonIndex + 1}/${level.lessons.length} 课）` : '（选修）'}
+                      </a>
+                    </li>
+                  </ul>
+                </>
+              )}
+            </>
+          )
+        }
+        <slot name="side" />
+      </nav>
+    </aside>
+
+    <article class="doc-main" style="min-width:0">
+      <nav class="breadcrumbs" aria-label="面包屑">
+        <ol>
+          {crumbs.map((c, i) => <li>{i < crumbs.length - 1 ? <a href={c.path}>{c.name}</a> : <span aria-current="page">{c.name}</span>}</li>)}
+        </ol>
+      </nav>
+
+      <header class="doc-header">
+        <h1>{meta.h1}</h1>
+        <ul class="doc-meta" aria-label="本页信息">
+          {level && <li class="badge badge-ok">{level.id} {level.name}{lessonIndex >= 0 ? ` · 第 ${lessonIndex + 1} 课` : ' · 选修'}</li>}
+          {meta.applies && <li class="badge">适用：{meta.applies}</li>}
+          {meta.verify && <li class="badge">{VERIFY_TEXT[meta.verify]}</li>}
+          {meta.duration && <li class="badge">预计 {meta.duration} 分钟（估算）</li>}
+          <li class="badge">
+            {meta.checkedAt ? `核验于 ${meta.checkedAt} · ` : ''}更新于 <time datetime={meta.updated}>{meta.updated}</time>
+          </li>
+        </ul>
+      </header>
+
+      <details class="fold mobile-side">
+        <summary>{isCourseSection ? '课程目录' : `${sec.label}目录`}</summary>
+        <div class="fold-body">
+          <ul class="side-list">
+            {
+              (isCourseSection ? COURSE.flatMap((l) => l.lessons).filter(exists) : sidePages.map((p) => p.path)).map((p) => (
+                <li>
+                  <a href={p} aria-current={p === meta.path ? 'page' : undefined}>
+                    {label(p)}
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
+          <slot name="side" />
+        </div>
+      </details>
+
+      {
+        toc.length > 1 && (
+          <details class="fold mobile-toc">
+            <summary>本页目录</summary>
+            <div class="fold-body">
+              <ul class="toc-list">
+                {toc.map((h) => (
+                  <li class={`d${h.depth}`}>
+                    <a href={`#${h.slug}`}>{h.text}</a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </details>
+        )
+      }
+
+      {
+        ((meta.goals && meta.goals.length > 0) || prereqs.length > 0) && (
+          <section class="goal-box" aria-label="学习目标与先修要求">
+            {meta.goals && meta.goals.length > 0 && (
+              <>
+                <h2>学完这一页，你应该能够</h2>
+                <ul>
+                  {meta.goals.map((g) => (
+                    <li>{g}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {prereqs.length > 0 && (
+              <p>
+                先修：
+                {prereqs.map((p, i) => (
+                  <>
+                    {i > 0 && '、'}
+                    <a href={p}>{label(p)}</a>
+                  </>
+                ))}
+              </p>
+            )}
+          </section>
+        )
+      }
+
+      <slot name="before" />
+
+      <div class:list={['prose', { wide }]}>
+        <slot />
+      </div>
+
+      <footer class="doc-footer">
+        {
+          meta.quiz && meta.quiz.length > 0 && (
+            <section class="quiz" aria-labelledby="quiz-title">
+              <h2 id="quiz-title">知识检查</h2>
+              <p class="muted" style="font-size:.9rem">先自己回答，再展开看参考答案。</p>
+              {meta.quiz.map((item, i) => (
+                <details>
+                  <summary>
+                    {i + 1}. {item.q}
+                  </summary>
+                  <div>{item.a}</div>
+                </details>
+              ))}
+            </section>
+          )
+        }
+
+        {
+          meta.faq && meta.faq.length > 0 && (
+            <section class="faq" aria-labelledby="faq-title">
+              <h2 id="faq-title">常见问题</h2>
+              {meta.faq.map((item) => (
+                <details>
+                  <summary>{item.q}</summary>
+                  <div>{item.a}</div>
+                </details>
+              ))}
+            </section>
+          )
+        }
+
+        {
+          sources.length > 0 && (
+            <section aria-labelledby="src-title">
+              <h2 id="src-title">本页依据的来源</h2>
+              <ul class="source-list">
+                {sources.map((s) => (
+                  <li>
+                    <a href={s.url} rel="noopener external">
+                      {s.title}
+                    </a>
+                    <span class="src-ver">
+                      　{s.version} · 核验于 {s.checkedAt}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p class="muted" style="font-size:.88rem;margin-top:8px">
+                核验方法与未测试项见<a href="/sources/">来源与核验</a>。发现与上游不一致的地方，请到<a href="/contact/">纠错页</a>告诉我们。
+              </p>
+            </section>
+          )
+        }
+
+        {
+          (nav.prev || nav.next) && (
+            <nav class="pager" aria-label={nav.inCourse ? '上一课与下一课' : '上一页与下一页'}>
+              {nav.prev ? (
+                <a href={nav.prev.path} rel="prev">
+                  <small>← {nav.inCourse ? '上一课' : '上一页'}</small>
+                  {label(nav.prev.path)}
+                </a>
+              ) : (
+                <span />
+              )}
+              {nav.next && (
+                <a class="next" href={nav.next.path} rel="next">
+                  <small>{nav.inCourse ? '下一课' : '下一页'} →</small>
+                  {label(nav.next.path)}
+                </a>
+              )}
+            </nav>
+          )
+        }
+
+        {
+          related.length > 0 && (
+            <section aria-labelledby="rel-title">
+              <h2 id="rel-title">相关页面</h2>
+              <ul class="related-list">
+                {related.map((p) => (
+                  <li>
+                    <a href={p}>{label(p)}</a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )
+        }
+
+        <p class="muted" style="font-size:.86rem">
+          {SITE.editor}整理。{SITE.disclaimer}
+        </p>
+      </footer>
+    </article>
+
+    <aside class="doc-toc" aria-label="本页目录">
+      {
+        toc.length > 1 && (
+          <nav aria-label="本页目录">
+            <p class="side-title">本页目录</p>
+            <ul class="toc-list">
+              {toc.map((h) => (
+                <li class={`d${h.depth}`}>
+                  <a href={`#${h.slug}`}>{h.text}</a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )
+      }
+    </aside>
+  </div>
+</Base>

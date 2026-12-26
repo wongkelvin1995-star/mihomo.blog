@@ -1,0 +1,192 @@
+---
+import { Code } from 'astro:components';
+import Doc, { type DocMeta } from '../../layouts/Doc.astro';
+import sourcesData from '../../../data/sources.json';
+import { LABELS, SITE, STATIC_PAGES } from '../../data/site';
+import { TEMPLATE_APPLIES, loadTemplates } from '../../lib/templates';
+
+const page = STATIC_PAGES.find((p) => p.path === '/templates/')!;
+const templates = await loadTemplates();
+const kernelPassed = templates.filter((t) => t.kernelCheck);
+const srcIndex = new Map((sourcesData.sources as any[]).map((s) => [s.sourceId, s]));
+const slug = (file: string) => 'tpl-' + file.replace(/\.yaml$/, '');
+const KIND = {
+  'local-demo': { label: '本地演示', cls: 'badge-ok', note: '不含占位符，只使用内置的 DIRECT / REJECT，不联网获取任何资源' },
+  placeholder: { label: '占位模板', cls: 'badge-warn', note: '含 <…> 占位符或文档保留网段，必须替换后才能使用' },
+} as const;
+
+const meta: DocMeta = {
+  path: page.path,
+  title: page.title,
+  h1: page.h1,
+  description: page.description,
+  section: 'templates',
+  updated: page.updated,
+  checkedAt: SITE.checkedAt,
+  applies: TEMPLATE_APPLIES,
+  verify: 'kernel',
+  goals: ['挑一份与当前学习主题对应的模板，知道它能直接运行还是需要先替换占位符', '下载后核对文件摘要，并用自己的内核版本检查', '清楚每份模板运行时会改变什么，以及怎样回退'],
+  sources: [...new Set(templates.flatMap((t) => t.sources))],
+  related: ['/lab/yaml-check/', '/lab/rule-match/', '/lab/config-diff/', '/config/', '/course/'],
+};
+
+const headings = [
+  { depth: 2, slug: 'rules', text: '模板的四条约定' },
+  { depth: 2, slug: 'list', text: '模板一览' },
+  ...templates.map((t) => ({ depth: 3, slug: slug(t.file), text: t.title })),
+  { depth: 2, slug: 'use', text: '使用步骤' },
+  { depth: 2, slug: 'verify', text: '这些模板验证到了什么程度' },
+];
+---
+
+<Doc meta={meta} headings={headings} article={false}>
+  <p>
+    这里是 <strong>Mihomo 配置模板</strong>库：{templates.length} 份为学习而写的 YAML，每一份只演示一个主题，注释逐行说明。它们不是“拿来就能上网”的配置——里面没有任何真实节点、订阅地址或密钥，也不会替你做任何选择。
+  </p>
+
+  <h2 id="rules">模板的四条约定</h2>
+  <ul>
+    <li><strong>默认只监听本机</strong>：全部 <code>allow-lan: false</code>；控制端点默认不开启，示例里的地址只有 <code>127.0.0.1</code>。</li>
+    <li><strong>没有真实服务</strong>：节点地址使用文档保留网段 <code>192.0.2.0/24</code>，域名只用 <code>example.com</code> 一类保留域名，凭据全部是 <code>&lt;…&gt;</code> 占位符。</li>
+    <li><strong>不擅自改变系统</strong>：TUN 一律保持关闭，DNS 示例保持 <code>enable: false</code>，不会修改路由，也不会向第三方 DNS 发送查询。</li>
+    <li><strong>如实标注验证程度</strong>：全部模板通过了 YAML 语法与本站的安全规则检查；其中 {kernelPassed.length} 份“本地演示”模板另外通过了内核的 <code>-t</code> 配置检查。没有任何模板启动运行过。</li>
+  </ul>
+
+  <h2 id="list">模板一览</h2>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="模板一览表">
+    <table>
+      <thead>
+        <tr><th scope="col">模板</th><th scope="col">类别</th><th scope="col">能否直接运行</th><th scope="col">用途</th></tr>
+      </thead>
+      <tbody>
+        {
+          templates.map((t) => (
+            <tr>
+              <th scope="row"><a href={`#${slug(t.file)}`}>{t.title}</a></th>
+              <td>{t.category}</td>
+              <td><span class={`badge ${KIND[t.kind].cls}`}>{KIND[t.kind].label}</span></td>
+              <td>{t.purpose}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+  <p class="muted" style="font-size:.9rem">
+    <span class="badge badge-ok">本地演示</span> {KIND['local-demo'].note}。<span class="badge badge-warn">占位模板</span> {KIND.placeholder.note}。
+  </p>
+
+  {
+    templates.map((t) => (
+      <section class="tpl" aria-labelledby={slug(t.file)} data-template>
+        <h3 id={slug(t.file)}>{t.title}</h3>
+        <p>
+          <span class={`badge ${KIND[t.kind].cls}`}>{KIND[t.kind].label}</span> <span class="badge">适用：{TEMPLATE_APPLIES}</span>
+          {t.kernelCheck ? <span class="badge badge-ok">已过内核 -t 检查（{t.kernelCheck.version}，{t.kernelCheck.checkedAt}）</span> : <span class="badge">只做过语法验证</span>}
+        </p>
+        <p>{t.purpose}</p>
+        <dl class="kv">
+          <dt>涉及字段</dt>
+          <dd>{t.requiredFields.map((f, i) => <>{i > 0 && '、'}<code>{f}</code></>)}</dd>
+          <dt>运行影响</dt>
+          <dd>{t.impact}</dd>
+          <dt>期望的检查结果</dt>
+          <dd>{t.expected}</dd>
+          <dt>回退方法</dt>
+          <dd>{t.rollback}</dd>
+          <dt>文件</dt>
+          <dd>
+            <code>{t.file}</code>，{t.lines} 行，{t.bytes} 字节
+          </dd>
+          <dt>SHA-256</dt>
+          <dd><span class="hash">{t.sha256}</span></dd>
+          <dt>修改记录</dt>
+          <dd>{t.changelog.map((c) => `${c.date} ${c.change}`).join('；')}</dd>
+          <dt>依据</dt>
+          <dd>
+            {t.sources.map((id, i) => (
+              <>
+                {i > 0 && '、'}
+                <a href={srcIndex.get(id)?.url} rel="noopener external">{srcIndex.get(id)?.title ?? id}</a>
+              </>
+            ))}
+          </dd>
+          <dt>配套阅读</dt>
+          <dd>{t.related.map((p, i) => <>{i > 0 && '、'}<a href={p}>{LABELS[p] ?? p}</a></>)}</dd>
+        </dl>
+        <div class="tool-actions">
+          <a class="btn btn-primary btn-sm" href={`/templates/files/${t.file}`} download={t.file}>下载 {t.file}</a>
+          <button class="btn btn-ghost btn-sm" type="button" data-copy hidden>复制全文</button>
+          <span class="muted" role="status" aria-live="polite" data-copy-status style="align-self:center;font-size:.88rem"></span>
+        </div>
+        <Code code={t.content} lang="yaml" theme="github-dark-default" />
+      </section>
+    ))
+  }
+
+  <h2 id="use">使用步骤</h2>
+  <ol>
+    <li><strong>下载到一个新目录</strong>，不要直接覆盖正在使用的配置。想对照页面内容，可以在本机计算文件的 SHA-256，与上面列出的摘要比对。</li>
+    <li><strong>占位模板先替换</strong>：把所有 <code>&lt;…&gt;</code> 换成你自己有权使用的地址与凭据，把示例节点换成真实可用的出站。</li>
+    <li><strong>本地语法检查</strong>：粘贴到 <a href="/lab/yaml-check/">YAML 语法检查</a>，确认没有语法错误与安全提示。</li>
+    <li><strong>内核检查</strong>：把文件命名为 <code>config.yaml</code> 放进一个单独的目录，运行 <code>mihomo -t -d 该目录</code>。这一步才是你所用版本的权威结论。</li>
+    <li><strong>受控环境试运行</strong>：前台启动，只让一个测试程序使用它，观察日志与连接记录。</li>
+    <li><strong>回退</strong>：按每份模板写明的方法恢复。</li>
+  </ol>
+  <p>图形客户端用户通常不需要整份替换配置，可以把模板当作“这个字段应该长什么样”的对照样本，再去客户端的配置或覆写入口里修改对应部分，见<a href="/config/override/">覆写</a>。</p>
+
+  <h2 id="verify">这些模板验证到了什么程度</h2>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="模板验证程度">
+    <table>
+      <thead>
+        <tr><th scope="col">检查项</th><th scope="col">是否做过</th><th scope="col">说明</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">YAML 语法</th><td>做过</td><td>每次构建前由 <code>scripts/validate-templates.mjs</code> 用 yaml 解析库检查</td></tr>
+        <tr><th scope="row">安全规则</th><td>做过</td><td>同一脚本检查：不开启 allow-lan、不在非回环地址开控制端点、不启用 TUN 与 DNS、不含疑似真实地址与凭据</td></tr>
+        <tr><th scope="row">引用关系</th><td>做过</td><td>规则指向的策略、代理组成员、RULE-SET 引用的集合都能在文件内找到</td></tr>
+        <tr><th scope="row">内核语义检查（<code>mihomo -t</code>）</th><td>部分做过</td><td>{kernelPassed.length} 份本地演示模板（{kernelPassed.map((t, i) => <>{i > 0 && '、'}<code>{t.file}</code></>)}）在 Windows amd64 上通过；占位模板替换占位符之前不适合检查。请仍用你自己的版本再检查一次</td></tr>
+        <tr><th scope="row">真实运行与联网</th><td><strong>没有</strong></td><td>不对任何网络服务的可用性作出表述</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>页面上显示的代码、可下载的文件和校验脚本读取的是仓库里同一份文件，不存在“页面与下载内容不一致”的情况。发现模板与上游文档不符，请到<a href="/contact/">纠错页</a>告诉我们。</p>
+</Doc>
+
+<style>
+  .tpl {
+    border-top: 1px solid var(--border);
+    padding-top: var(--space-5);
+    margin-top: var(--space-6);
+  }
+  .tpl h3 {
+    margin-top: 0;
+  }
+  .tpl .badge {
+    white-space: normal;
+    border-radius: 12px;
+  }
+  .tpl .kv {
+    margin-bottom: var(--space-4);
+  }
+</style>
+
+<script>
+  // “复制全文”按钮：复制的就是页面上这段代码的文本（与下载文件同源）
+  for (const section of document.querySelectorAll<HTMLElement>('[data-template]')) {
+    const btn = section.querySelector<HTMLButtonElement>('[data-copy]');
+    const status = section.querySelector<HTMLElement>('[data-copy-status]');
+    const pre = section.querySelector('pre');
+    if (!btn || !pre || !navigator.clipboard) continue;
+    btn.hidden = false;
+    btn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(pre.innerText);
+        if (status) status.textContent = '已复制到剪贴板';
+      } catch {
+        if (status) status.textContent = '复制失败，请手动选择代码，或使用下载按钮';
+      }
+      setTimeout(() => status && (status.textContent = ''), 2500);
+    });
+  }
+</script>

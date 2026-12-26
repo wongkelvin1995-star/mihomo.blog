@@ -1,0 +1,401 @@
+---
+import AssetTable from '../../components/AssetTable.astro';
+import Doc, { type DocMeta } from '../../layouts/Doc.astro';
+import releases from '../../../data/releases.json';
+import { SITE, STATIC_PAGES } from '../../data/site';
+import { absolute } from '../../lib/seo';
+
+const page = STATIC_PAGES.find((p) => p.path === '/download/')!;
+const kernel = (releases.projects as Record<string, any>).mihomo;
+const stable = kernel?.stable;
+const alpha = kernel?.alpha;
+const assets: any[] = stable?.assets ?? [];
+
+const PLATFORMS = [
+  { key: 'windows', label: 'Windows', href: '/download/windows/' },
+  { key: 'darwin', label: 'macOS', href: '/download/macos/' },
+  { key: 'linux', label: 'Linux', href: '/download/linux/' },
+  { key: 'android', label: 'Android（命令行内核）', href: '/download/android/' },
+  { key: 'freebsd', label: 'FreeBSD', href: null },
+];
+const uniq = (key: string) => [...new Set(assets.map((a) => a[key] as string))].sort();
+const arches = uniq('arch');
+const types = uniq('packageType');
+const count = (p: string) => assets.filter((a) => a.platform === p).length;
+
+const meta: DocMeta = {
+  path: page.path,
+  title: page.title,
+  h1: page.h1,
+  description: page.description,
+  section: 'download',
+  updated: page.updated,
+  checkedAt: kernel?.checkedAt ?? SITE.checkedAt,
+  applies: `Mihomo ${stable?.version ?? SITE.kernelStable}（稳定版）`,
+  verify: 'source',
+  duration: page.duration,
+  goals: [
+    '分清内核发行包、图形客户端安装包与 Web 面板，知道自己该下载哪一类',
+    '按系统、CPU 架构与文件类型找到对应的发行文件，并理解文件名里各段的含义',
+    '下载后在本机计算 SHA-256 并与上游发行页比对',
+  ],
+  sources: ['mihomo-release-stable', 'mihomo-release-alpha', 'wiki-faq', 'wiki-startup', 'mihomo-repo'],
+  related: ['/clients/', '/official-links/', '/versions/', '/course/cli/', '/course/update-backup/'],
+  quiz: [
+    {
+      q: '文件名 mihomo-linux-amd64-v3-go123-v1.19.35.gz 里，v3 和 go123 分别表示什么？',
+      a: 'v3 表示面向 amd64 指令集等级 v3 编译，对 CPU 要求较高；go123 表示用 Go 1.23 编译，用于兼容较旧的系统（上游说明：Linux 内核 2.6.32 至 3.1 的用户使用该标签的构建）。',
+    },
+    {
+      q: '为什么本站不提供 Alpha 版的单个文件链接？',
+      a: 'Alpha 是滚动预发布，只保留最新一次构建，文件名里带提交哈希，每次构建都会变。固定链接很快就会失效，所以只链接到发行页。',
+    },
+    {
+      q: '在手机上想用 Mihomo，应该下载这里的 android 文件吗？',
+      a: '不应该。这里的 android 文件是命令行内核的压缩包，不是可安装的应用。手机用户应安装图形客户端的 APK，见 Android 选型页。',
+    },
+  ],
+};
+
+const headings = [
+  { depth: 2, slug: 'which', text: '先确认：你需要的是内核还是客户端' },
+  { depth: 2, slug: 'stable', text: '稳定版发行资产' },
+  { depth: 2, slug: 'name', text: '文件名怎么读' },
+  { depth: 2, slug: 'verify', text: '下载后怎样校验' },
+  { depth: 2, slug: 'alpha', text: '稳定版与 Alpha 的区别' },
+  { depth: 2, slug: 'platforms', text: '各平台的安装说明' },
+  { depth: 2, slug: 'errors', text: '常见错误' },
+  { depth: 2, slug: 'rollback', text: '恢复与回退' },
+];
+
+// 只填写已核验的事实；开发者是上游项目，不是本站
+const softwareLd = stable
+  ? {
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      name: 'Mihomo',
+      alternateName: 'Clash Meta',
+      applicationCategory: 'NetworkingApplication',
+      operatingSystem: 'Windows, macOS, Linux, Android, FreeBSD',
+      softwareVersion: stable.version.replace(/^v/, ''),
+      datePublished: stable.releaseDate,
+      license: 'https://github.com/MetaCubeX/mihomo/blob/' + stable.version + '/LICENSE',
+      downloadUrl: stable.releaseUrl,
+      url: 'https://github.com/MetaCubeX/mihomo',
+      author: { '@type': 'Organization', name: 'MetaCubeX', url: 'https://github.com/MetaCubeX' },
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      isAccessibleForFree: true,
+      description: '开源的规则代理内核。本页由独立学习站整理，下载链接指向上游 GitHub 发行页。',
+      mainEntityOfPage: absolute('/download/'),
+    }
+  : null;
+---
+
+<Doc meta={meta} headings={headings} wide extraLd={softwareLd ? [softwareLd] : []}>
+  <p style="max-width:78ch">
+    这里是 <strong>Mihomo 下载</strong>中心：把上游 GitHub 发行页上 {stable?.version ?? SITE.kernelStable} 稳定版的全部内核发行包按系统、架构与文件类型整理成一张可筛选的表，每个文件都给出
+    GitHub 原始链接、大小与 SHA-256。本站不托管、不镜像、不改包；点“下载”会直接从 github.com 获取文件。
+  </p>
+
+  <h2 id="which">先确认：你需要的是内核还是客户端</h2>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="下载类型决策表">
+    <table>
+      <thead>
+        <tr><th scope="col">你的情况</th><th scope="col">应该下载</th><th scope="col">去哪里</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>在个人电脑上使用，希望有图形界面</td>
+          <td>图形客户端的安装包（自带内核）</td>
+          <td><a href="/clients/">客户端总览</a></td>
+        </tr>
+        <tr>
+          <td>在 Android 手机或平板上使用</td>
+          <td>图形客户端的 APK</td>
+          <td><a href="/download/android/">Android 选型</a></td>
+        </tr>
+        <tr>
+          <td>在服务器、无桌面的 Linux 或路由器上运行；或想自己掌控全部配置</td>
+          <td>本页的内核发行包</td>
+          <td>继续往下看</td>
+        </tr>
+        <tr>
+          <td>已经有内核在运行，只想用浏览器查看状态</td>
+          <td>不需要下载内核；使用 Web 面板</td>
+          <td><a href="/clients/dashboard/">Web 控制面板</a></td>
+        </tr>
+        <tr>
+          <td>iPhone 或 iPad</td>
+          <td>上游发行页没有 iOS 资产</td>
+          <td>本站没有可核验的下载来源，不提供链接</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="stable">稳定版发行资产</h2>
+  {
+    stable && (
+      <p>
+        <span class="badge badge-ok">稳定版 {stable.version}</span> <span class="badge">发布于 {stable.releaseDate}</span>
+        <span class="badge">本站核验于 {kernel.checkedAt}</span> <span class="badge">共 {stable.assetCount} 个内核发行包</span>
+      </p>
+    )
+  }
+
+  <form class="filter-bar" id="asset-filter" aria-label="筛选发行资产">
+    <div class="field">
+      <label for="f-platform">系统</label>
+      <select id="f-platform" name="platform" disabled>
+        <option value="">全部系统</option>
+        {PLATFORMS.map((p) => <option value={p.key}>{p.label}（{count(p.key)}）</option>)}
+      </select>
+    </div>
+    <div class="field">
+      <label for="f-arch">架构</label>
+      <select id="f-arch" name="arch" disabled>
+        <option value="">全部架构</option>
+        {arches.map((a) => <option value={a}>{a}</option>)}
+      </select>
+    </div>
+    <div class="field">
+      <label for="f-type">文件类型</label>
+      <select id="f-type" name="type" disabled>
+        <option value="">全部类型</option>
+        {types.map((t) => <option value={t}>.{t}</option>)}
+      </select>
+    </div>
+    <div class="field">
+      <label for="f-variant">变体</label>
+      <select id="f-variant" name="variant" disabled>
+        <option value="">全部</option>
+        <option value="default">只看默认构建（文件名无额外标签）</option>
+      </select>
+    </div>
+    <button class="btn btn-ghost btn-sm" type="reset" disabled>清除筛选</button>
+    <p id="filter-status" class="muted" role="status" aria-live="polite" style="margin:0;flex-basis:100%;font-size:.9rem;min-height:1.6em">筛选器需要浏览器脚本；未启用时下表显示全部文件。</p>
+  </form>
+  <noscript>
+    <p class="notice">
+      你的浏览器没有启用脚本，筛选器不可用，下表显示全部文件。也可以直接进入各平台页面：{
+        PLATFORMS.filter((p) => p.href).map((p, i) => (
+          <>
+            {i > 0 && '、'}
+            <a href={p.href}>{p.label}</a>
+          </>
+        ))
+      }。
+    </p>
+  </noscript>
+
+  <AssetTable filterable caption={`Mihomo ${stable?.version ?? ''} 全部内核发行资产`} />
+
+  {
+    stable && stable.otherAssets.length > 0 && (
+      <p class="muted" style="font-size:.9rem">
+        发行页上另有 {stable.otherAssets.length} 个不是内核程序的文件（{stable.otherAssets.join('、')}），它们是源码依赖与构建工具链的归档，普通用户不需要下载。
+      </p>
+    )
+  }
+
+  <div style="max-width:78ch">
+    <h2 id="name">文件名怎么读</h2>
+    <p>
+      发行包的文件名格式是 <code>mihomo-系统-架构[-变体]-版本.后缀</code>。以 <code>mihomo-windows-amd64-v3-go122-{stable?.version ?? 'v1.19.35'}.zip</code> 为例：
+    </p>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="文件名各段含义">
+      <table>
+        <thead>
+          <tr><th scope="col">片段</th><th scope="col">含义</th><th scope="col">怎么选</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>windows</code></td>
+            <td>操作系统。<code>darwin</code> 即 macOS</td>
+            <td>按你的系统</td>
+          </tr>
+          <tr>
+            <td><code>amd64</code></td>
+            <td>CPU 架构</td>
+            <td>常见的 64 位 Intel/AMD 电脑是 amd64；Apple Silicon 与多数 ARM 设备是 arm64；386 是 32 位 x86</td>
+          </tr>
+          <tr>
+            <td><code>v1</code> / <code>v2</code> / <code>v3</code></td>
+            <td>仅 amd64：CPU 指令集等级，数字越大要求越新的 CPU</td>
+            <td>不确定 CPU 支持到哪一级时选 <code>v1</code></td>
+          </tr>
+          <tr>
+            <td><code>compatible</code></td>
+            <td>为兼容性提供的构建</td>
+            <td>遇到“非法指令”一类启动失败时改用它。上游文档里关于它对应哪个等级的说明已被划掉，本站不下结论</td>
+          </tr>
+          <tr>
+            <td><code>go120</code>–<code>go125</code></td>
+            <td>用对应版本的 Go 编译，用于兼容较旧的操作系统</td>
+            <td>系统较新时不需要；不带该标签的用最新 Go 编译</td>
+          </tr>
+          <tr>
+            <td><code>abi1</code> / <code>abi2</code></td>
+            <td>仅 loong64：ABI 版本</td>
+            <td>按你的发行版使用的 ABI</td>
+          </tr>
+          <tr>
+            <td><code>softfloat</code> / <code>hardfloat</code></td>
+            <td>出现在 mips 与 386 构建上的浮点方式</td>
+            <td>按设备 CPU 是否有硬件浮点；上游文档未展开说明，本站未核验</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      上游的说明见文档的常见问题页；其中还提到官方构建支持 Windows 7 及以上、macOS 10.13 及以上。架构名只说明“这个文件是为哪类 CPU 编译的”，不保证在你的具体设备上一定能运行，最终以实际启动结果为准。
+    </p>
+
+    <h2 id="verify">下载后怎样校验</h2>
+    <p>
+      稳定版发行页没有单独的校验文件，但 GitHub 会为每个资产显示 SHA-256 摘要，上表的摘要就取自那里。校验的意义在于确认你拿到的文件与上游发布的一致，所以要<strong>在自己的机器上重新计算</strong>，再与发行页（或上表）比对：
+    </p>
+    <pre><code># Windows（PowerShell）
+Get-FileHash -Algorithm SHA256 .\mihomo-windows-amd64-v1-{stable?.version ?? 'v1.19.35'}.zip
+
+# macOS
+shasum -a 256 mihomo-darwin-arm64-{stable?.version ?? 'v1.19.35'}.gz
+
+# Linux
+sha256sum mihomo-linux-amd64-v1-{stable?.version ?? 'v1.19.35'}.gz</code></pre>
+    <p>
+      输出的 64 位十六进制字符串应当与表中对应文件的 SHA-256 完全一致（不区分大小写）。不一致时不要运行，重新从 GitHub 下载；仍不一致就停下来，到<a href="/official-links/">上游入口</a>核对你访问的是不是真正的发行页。
+    </p>
+    <blockquote>
+      <p>
+        <strong>安全提示</strong>：系统提示“未知发布者”或拦截运行时，不要为此关闭系统防护或杀毒软件。先完成校验；仍被拦截时以系统提示和上游说明为准，或者改用图形客户端。
+      </p>
+    </blockquote>
+
+    <h2 id="alpha">稳定版与 Alpha 的区别</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="稳定版与 Alpha 对比">
+      <table>
+        <thead>
+          <tr><th scope="col"></th><th scope="col">稳定版</th><th scope="col">Alpha（Prerelease-Alpha）</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">版本标识</th>
+            <td>固定版本号，如 <code>{stable?.version ?? 'v1.19.35'}</code></td>
+            <td>提交哈希，如 <code>alpha-{alpha?.snapshotCommit ?? '…'}</code>（核验时的快照）</td>
+          </tr>
+          <tr>
+            <th scope="row">更新方式</th>
+            <td>隔一段时间发布一次，旧版本保留</td>
+            <td>随代码提交滚动更新，只保留最新一次构建{alpha?.assetsUpdatedAt ? `（核验时资产更新于 ${alpha.assetsUpdatedAt}）` : ''}</td>
+          </tr>
+          <tr>
+            <th scope="row">校验</th>
+            <td>GitHub 为每个资产显示 SHA-256</td>
+            <td>{alpha?.hasChecksumsFile ? '发行页附带 checksums.txt' : '以发行页为准'}</td>
+          </tr>
+          <tr>
+            <th scope="row">与文档的关系</th>
+            <td>上游文档针对 Alpha 编写，个别新字段稳定版可能还没有</td>
+            <td>与文档描述最接近</td>
+          </tr>
+          <tr>
+            <th scope="row">适合谁</th>
+            <td>日常使用</td>
+            <td>需要验证新功能、或配合上游排查问题的人</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      因为 Alpha 的文件名每次构建都会变化，本站不提供单个文件的链接，只链接到
+      <a href={alpha?.releaseUrl ?? 'https://github.com/MetaCubeX/mihomo/releases/tag/Prerelease-Alpha'} rel="noopener external">Prerelease-Alpha 发行页</a>。本站课程与配置手册全部以稳定版为准。
+    </p>
+
+    <h2 id="platforms">各平台的安装说明</h2>
+    <ul>
+      <li><a href="/download/windows/">Windows 内核</a>：解压、查看版本、检查配置与前台运行。</li>
+      <li><a href="/download/macos/">macOS 内核</a>：Intel 与 Apple Silicon 的判断，以及系统拦截时怎么办。</li>
+      <li><a href="/download/linux/">Linux 内核</a>：架构对照、四种包类型，之后可以接着学<a href="/course/cli/">命令行</a>与 <a href="/course/service/">systemd 服务</a>。</li>
+      <li><a href="/download/android/">Android 选型</a>：为什么手机上要装 APK 而不是这里的内核包。</li>
+      <li><a href="/download/openwrt/">OpenWrt（选修）</a>：路由器上的兼容性与网络风险，本站未在任何路由器上验证。</li>
+    </ul>
+
+    <h2 id="errors">常见错误</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="下载阶段的常见错误">
+      <table>
+        <thead>
+          <tr><th scope="col">现象</th><th scope="col">常见原因</th><th scope="col">处理</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>在手机上找不到可安装的文件</td>
+            <td>把内核压缩包当成了应用</td>
+            <td>改去 <a href="/download/android/">Android 选型</a>下载 APK</td>
+          </tr>
+          <tr>
+            <td>程序一启动就退出，或提示指令、CPU 不支持</td>
+            <td>选了高于 CPU 能力的指令集等级，或架构选错</td>
+            <td>改用 <code>v1</code> 或 <code>compatible</code>；确认系统是 64 位还是 32 位</td>
+          </tr>
+          <tr>
+            <td>旧系统上无法运行</td>
+            <td>默认构建使用最新 Go 编译</td>
+            <td>换带 <code>go1xx</code> 标签的构建，依据见上游常见问题页</td>
+          </tr>
+          <tr>
+            <td>SHA-256 对不上</td>
+            <td>下载不完整，或文件并非来自上游发行页</td>
+            <td>不要运行；从 GitHub 重新下载并再次校验</td>
+          </tr>
+          <tr>
+            <td>搜到很多“官网下载”</td>
+            <td>上游对外的入口是 GitHub 仓库与文档站</td>
+            <td>对照<a href="/official-links/">上游官方入口</a>逐项核对</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="rollback">恢复与回退</h2>
+    <p>
+      内核发行包是单个可执行文件，没有安装程序，也不会修改系统设置。不想用了，删掉下载的文件和配置目录（默认是用户主目录下的 <code>.config/mihomo</code>）即可。如果已经把它做成了系统服务，要先按<a href="/course/service/">服务页</a>的步骤停用并移除服务，再删除文件。升级前的备份与回退流程见<a href="/course/update-backup/">更新、备份与回退</a>。
+    </p>
+  </div>
+</Doc>
+
+<script>
+  // 发行资产筛选：纯前端显隐，不发起任何请求；没有脚本时表格完整显示
+  const form = document.getElementById('asset-filter') as HTMLFormElement | null;
+  const rows = [...document.querySelectorAll<HTMLTableRowElement>('table[data-asset-table] tbody tr')];
+  const status = document.getElementById('filter-status');
+  if (form && rows.length) {
+    for (const control of form.querySelectorAll<HTMLSelectElement | HTMLButtonElement>('select, button')) control.disabled = false;
+    const apply = () => {
+      const data = new FormData(form);
+      const want = {
+        platform: String(data.get('platform') ?? ''),
+        arch: String(data.get('arch') ?? ''),
+        type: String(data.get('type') ?? ''),
+        variant: String(data.get('variant') ?? ''),
+      };
+      let shown = 0;
+      for (const tr of rows) {
+        const ok =
+          (!want.platform || tr.dataset.platform === want.platform) &&
+          (!want.arch || tr.dataset.arch === want.arch) &&
+          (!want.type || tr.dataset.type === want.type) &&
+          (!want.variant || tr.dataset.variant === want.variant);
+        if (tr.hidden === ok) tr.hidden = !ok; // 只在状态变化时写入，避免无谓的样式失效
+        if (ok) shown += 1;
+      }
+      if (status) {
+        status.textContent =
+          shown === 0 ? '没有同时满足这些条件的文件。这通常说明上游没有发布这种组合，请放宽条件。' : `显示 ${shown} / ${rows.length} 个文件。`;
+      }
+    };
+    form.addEventListener('change', apply);
+    form.addEventListener('reset', () => setTimeout(apply, 0));
+    apply();
+  }
+</script>

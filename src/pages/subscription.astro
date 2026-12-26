@@ -1,0 +1,268 @@
+---
+import ProviderSide from '../components/ProviderSide.astro';
+import Doc, { type DocMeta } from '../layouts/Doc.astro';
+import data from '../../data/providers.json';
+import { STATIC_PAGES } from '../data/site';
+
+const page = STATIC_PAGES.find((p) => p.path === '/subscription/')!;
+const list = data.providers;
+const REL = 'sponsored nofollow noopener';
+
+// 选择表里的名单全部由数据算出，资料更新后自动跟着变
+const names = (test: (p: (typeof list)[number]) => boolean) => list.filter(test);
+const BASE_REGIONS = /香港|台湾|日本|新加坡|美国/g;
+const groups = [
+  { need: '想先花最少的钱试一个月', test: names((p) => p.fromPrice <= 20), note: '月付不超过 ¥20 的入门档。先买一个月，比冲着折扣直接买年付稳妥' },
+  { need: '需要港、台、日、新、美以外的节点', test: names((p) => p.regions.split('，')[0]!.replace(BASE_REGIONS, '').replace(/[、\s]/g, '').length > 0), note: '具体有哪些国家、每个地区几个节点，以服务方当前列表为准' },
+  { need: '在 Linux 或路由器上使用', test: names((p) => /Linux|路由/.test(p.systems + p.devices)), note: '指资料里写明了支持；用 Mihomo 自己跑的话，关键是能否拿到订阅链接' },
+  { need: '想买不会每月清零的流量包', except: true, test: names((p) => !p.plans.some((g) => g.label.startsWith('不限时'))), note: '列出的几家没有这类流量包。所谓“不过期”，前提是服务一直在运营，别一次买太多' },
+  { need: '很在意能不能退款', except: true, test: names((p) => /^不支持退款/.test(p.refund)), note: '列出的几家明确不支持退款。其余多数写的是“以客服答复为准”，付款前先问清楚并留下记录' },
+];
+
+const faq = [
+  { q: 'Mihomo 自带机场或节点吗？', a: '不带。Mihomo 只是按规则转发流量的内核，机场是另外的付费服务，由第三方运营。两者之间靠一条订阅链接连接：机场给你链接，你在客户端里导入。' },
+  { q: '这些机场能在 Mihomo 客户端里用吗？', a: '资料显示这 20 家都可以导入 Clash 类客户端，而 Clash Verge Rev、Clash Party、CMFA 用的就是 Mihomo 内核。但多数不在用户中心直接显示订阅链接，需要购买后找客服要。我们没有逐家导入测试过，付款前请先问客服能否提供 Clash / Mihomo 格式的订阅。' },
+  { q: '点这里的链接，你们会得到佣金吗？', a: '可能会。页面上“前往官网”的链接都带有本站的推广码，你通过它注册或购买，本站可能获得佣金。推广链接会不会影响你看到的价格，我们没有核实，以结算页显示为准。' },
+  { q: '排在前面的机场是不是更好？', a: '不是。顺序沿用站长资料库的原有排列，不是测评排名。我们没有测过任何一家的速度、延迟或稳定性，请按自己的用量、地区和退款要求来选。' },
+  { q: '订阅链接可以发给朋友或贴到网上的转换工具吗？', a: '不要。订阅链接等同于账号钥匙，拿到它的人可以用掉你的流量。来历不明的在线转换网站同样能看到完整链接。一旦泄露，应尽快在服务方那里重置。' },
+];
+
+const meta: DocMeta = {
+  path: page.path,
+  title: page.title,
+  h1: page.h1,
+  description: page.description,
+  section: 'providers',
+  updated: page.updated,
+  related: ['/course/client-config/', '/clients/', '/config/proxy-providers/', '/troubleshooting/subscription-update/', '/course/what-is-mihomo/'],
+  faq,
+};
+const headings = [
+  { depth: 2, slug: 'what', text: '机场和 Mihomo 是什么关系' },
+  { depth: 2, slug: 'compare', text: '20 家一览' },
+  { depth: 2, slug: 'choose', text: '按需求缩小范围' },
+  { depth: 2, slug: 'before', text: '付款前确认五件事' },
+  { depth: 2, slug: 'list', text: '逐家介绍' },
+  ...list.map((p) => ({ depth: 3, slug: p.id, text: p.name })),
+  { depth: 2, slug: 'import', text: '买好之后怎样导入' },
+  { depth: 2, slug: 'legal', text: '风险与边界' },
+];
+const checkedDates = [...new Set(list.map((p) => p.ownerCheckedAt))].sort();
+---
+
+<Doc meta={meta} headings={headings} article={false} wide>
+  <ProviderSide slot="side" />
+  <div class="narrow">
+    <p>
+      用 <strong>Mihomo 机场</strong>这个词搜过来的人，多半已经装好了客户端，缺的是一份能导入的订阅。这一页整理了 {list.length} 家机场的起步价、流量、线路、优惠码和退款规则，每家都附介绍和官网链接，方便你横向对比。
+    </p>
+    <div class="notice">
+      <p>
+        <strong>推广说明</strong>：本页通往各机场官网的链接都带有本站的推广码，你通过它注册或购买，本站可能获得佣金。
+      </p>
+      <p>
+        价格与规则由站长核对（{checkedDates.join('、')}），内容均为服务方的说法；编辑组<strong>没有购买或测试过</strong>其中任何一家，不对速度、稳定性、解锁效果作保证。这里的“推荐”是站长整理的选购清单，不是实测结论；排列顺序沿用资料库原有顺序，<strong>不是测评排名</strong>。
+      </p>
+    </div>
+
+    <h2 id="what">机场和 Mihomo 是什么关系</h2>
+    <p>
+      “机场”是中文用户对代理订阅服务的俗称：运营方维护一批服务器，你付费后得到一条订阅链接。<a href="/course/what-is-mihomo/">Mihomo 是内核</a>，负责读取配置、按规则转发流量，本身不带任何服务器。所以换机场不用换客户端，换客户端也不用换机场。
+    </p>
+    <p>这些机场与 Mihomo 项目、MetaCubeX 以及各客户端都没有关系。如果你有自己的服务器或单位提供的配置，也完全不需要机场。</p>
+
+    <h2 id="compare">20 家一览</h2>
+    <p>“起步价”是最便宜的常规月付档，不含限时套餐和年付小包。优惠码大多有限制，请连“限制”一起看。</p>
+  </div>
+
+  <div class="table-wrap" tabindex="0" role="region" aria-label="机场对照表（可横向滚动）">
+    <table class="cmp">
+      <thead>
+        <tr>
+          <th scope="col">机场</th><th scope="col">起步价</th><th scope="col">每月流量</th><th scope="col">线路</th><th scope="col">优惠码</th><th scope="col">限制</th><th scope="col">退款</th><th scope="col">链接</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          list.map((p) => (
+            <tr>
+              <th scope="row"><a href={`#${p.id}`}>{p.name}</a></th>
+              <td class="nw">¥{p.fromPrice}/月</td>
+              <td class="nw">{p.fromTraffic}</td>
+              <td>{p.lineShort}</td>
+              <td class="nw"><code>{p.code.value}</code> {p.code.discount}</td>
+              <td>{p.code.short}</td>
+              <td>{p.refund}</td>
+              <td class="nw">
+                <a href={p.url} target="_blank" rel={REL} aria-label={`前往官网 ↗ ${p.name}（推广链接，新窗口打开）`}>前往官网 ↗</a>
+              </td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <div class="narrow">
+    <h2 id="choose">按需求缩小范围</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="按需求选择">
+      <table>
+        <thead><tr><th scope="col">你的需求</th><th scope="col">对应的几家</th><th scope="col">留意</th></tr></thead>
+        <tbody>
+          {
+            groups.map((g) => (
+              <tr>
+                <th scope="row">{g.need}</th>
+                <td>{g.except && '避开：'}{g.test.map((p, i) => <>{i > 0 && '、'}<a href={`#${p.id}`}>{p.name}</a></>)}{g.except && `（其余 ${list.length - g.test.length} 家可以考虑）`}</td>
+                <td>{g.note}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="before">付款前确认五件事</h2>
+    <ol>
+      <li><strong>能不能拿到订阅链接</strong>。多数服务主推自家客户端，要用 Clash 或 Mihomo 类客户端，得先问客服能否提供对应格式的订阅。</li>
+      <li><strong>优惠码适用哪一档</strong>。有几家的码只对最便宜的一档有效，或只限新用户、不能用于年付。以结算页的金额为准，没变化就先别付款。</li>
+      <li><strong>退款条件</strong>。写着“以客服答复为准”的，把客服的回复截图留底。</li>
+      <li><strong>先月付，别急着年付</strong>。这 20 家里有不少是 2026 年才上线的，长周期折扣越大，服务变动的损失也越大。</li>
+      <li><strong>注册信息</strong>。用单独的邮箱和独立密码，不要与其他重要账号共用。</li>
+    </ol>
+
+    <h2 id="list">逐家介绍</h2>
+    <p>完整价目默认收起，点“全部套餐与价格”展开。价格随时可能调整，以官网结算页为准。</p>
+  </div>
+
+  {
+    list.map((p) => (
+      <section class="pv card" aria-labelledby={p.id}>
+        <div class="pv-head">
+          <h3 id={p.id}>{p.name}</h3>
+          {p.en !== p.name && <span class="muted">{p.en}</span>}
+        </div>
+        <p>{p.summary}</p>
+        <dl class="kv">
+          <dt>起步价</dt><dd><strong>¥{p.fromPrice}/月</strong>，每月 {p.fromTraffic}</dd>
+          <dt>上线时间</dt><dd>{p.founded}</dd>
+          <dt>线路</dt><dd>{p.line}</dd>
+          <dt>节点</dt><dd>{p.regions}</dd>
+          <dt>协议 / 倍率</dt><dd>{p.protocol ?? '资料未写明'} / {p.rate}</dd>
+          <dt>设备与系统</dt><dd>{p.devices}；{p.systems}</dd>
+          <dt>Clash 类客户端</dt><dd>资料标注{p.clash}。{p.subscription}</dd>
+          <dt>优惠码</dt>
+          <dd>
+            <code>{p.code.value}</code>，{p.code.discount}；适用：{p.code.for}{p.code.not && `；不适用：${p.code.not}`}{p.code.limit && `；${p.code.limit}`}
+          </dd>
+          <dt>退款 / 试用</dt><dd>{p.refund}；{p.trial}</dd>
+          <dt>付款方式</dt><dd>{p.payment}</dd>
+          <dt>更适合</dt><dd>{p.fit}</dd>
+          <dt>先留意</dt><dd>{p.watch}</dd>
+        </dl>
+        <details>
+          <summary>{p.name}全部套餐与价格</summary>
+          {p.plans.map((g) => (
+            <>
+              <p class="pv-g">{g.label}</p>
+              <ul>{g.items.map((x) => <li>{x}</li>)}</ul>
+            </>
+          ))}
+        </details>
+        <p class="pv-cta">
+          <a class="btn btn-primary btn-sm" href={p.url} target="_blank" rel={REL}>前往{p.name}官网 ↗</a>
+          <span class="muted">推广链接 · 站长核对于 {p.ownerCheckedAt} · <a href="#compare">回到对照表</a></span>
+        </p>
+      </section>
+    ))
+  }
+
+  <div class="narrow">
+    <h2 id="import">买好之后怎样导入</h2>
+    <ol>
+      <li>向客服索取 Clash / Mihomo 格式的订阅链接，或在用户中心找到它。</li>
+      <li>在 <a href="/clients/">Clash Verge Rev、Clash Party 或 CMFA</a> 里用这个链接新建配置。步骤和导入后的检查项见<a href="/course/client-config/">导入配置与凭据保护</a>。</li>
+      <li>先看配置里有没有打开 <code>allow-lan</code>、TUN 或对外的控制端点，再启用。</li>
+      <li>发起一条新请求，在连接记录里确认命中的规则和出口。</li>
+      <li>更新失败或自己的改动消失，见<a href="/troubleshooting/subscription-update/">订阅更新失败</a>与<a href="/config/override/">覆写</a>。</li>
+    </ol>
+
+    <h2 id="legal">风险与边界</h2>
+    <ul>
+      <li>机场运营方能看到你的连接目标等信息。不要通过它处理对保密要求高的事务。</li>
+      <li>各地法律和单位网络对代理工具有不同规定，使用前请自行了解并遵守。</li>
+      <li>购买、退款和售后由你与服务方直接处理，本站不经手付款，也看不到你的账号。</li>
+      <li>资料有误或服务已停止，请到<a href="/contact/">纠错页</a>告诉我们。</li>
+    </ul>
+  </div>
+</Doc>
+
+<style>
+  .narrow {
+    max-width: 78ch;
+  }
+  .nw {
+    white-space: nowrap;
+  }
+  .cmp {
+    min-width: 960px;
+  }
+  .cmp th[scope='row'] {
+    white-space: nowrap;
+  }
+  .pv {
+    max-width: 78ch;
+    margin-bottom: var(--space-4);
+    box-shadow: none;
+  }
+  .pv-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+    margin-bottom: var(--space-2);
+  }
+  .pv-head h3 {
+    margin: 0;
+    font-size: 1.25rem;
+  }
+  .pv p {
+    color: var(--text);
+    margin-bottom: var(--space-3);
+  }
+  .pv details {
+    margin: var(--space-4) 0;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 0;
+  }
+  .pv summary {
+    cursor: pointer;
+    font-weight: 700;
+  }
+  .pv details ul {
+    font-size: 0.94rem;
+  }
+  .pv .pv-g {
+    font-weight: 700;
+    margin: var(--space-3) 0 4px;
+  }
+  .pv .pv-cta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    margin: 0;
+    font-size: 0.88rem;
+  }
+  @media (max-width: 560px) {
+    .pv .kv {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+    .pv .kv dt {
+      font-size: 0.84rem;
+      margin-top: 8px;
+    }
+  }
+</style>

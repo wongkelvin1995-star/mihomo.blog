@@ -1,0 +1,15 @@
+---
+/** 本站自有标识：由三条“连接路径”构成的抽象 M，与任何上游项目或其他站点的标识无关。 */
+interface Props {
+  size?: number;
+}
+const { size = 30 } = Astro.props;
+---
+
+<svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true" focusable="false">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#12313C" stroke="#24505E" stroke-width="2"></rect>
+  <path d="M16 46V20l16 18 16-18v26" stroke="#10B981" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"></path>
+  <circle cx="16" cy="46" r="4.5" fill="#5EEAD4"></circle>
+  <circle cx="32" cy="38" r="4.5" fill="#F1F5F9"></circle>
+  <circle cx="48" cy="46" r="4.5" fill="#5EEAD4"></circle>
+</svg>

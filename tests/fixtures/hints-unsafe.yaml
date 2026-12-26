@@ -1,0 +1,18 @@
+# 语法有效，但包含多处不安全设置，用来测试字段提示
+mixed-port: 7890
+allow-lan: true
+external-controller: 0.0.0.0:9090
+dns:
+  enable: true
+  listen: 0.0.0.0:1053
+tun:
+  enable: true
+proxies:
+  - name: "示例节点"
+    type: trojan
+    server: 192.0.2.10
+    port: 443
+    password: "<你的密码>"
+    skip-cert-verify: true
+rules:
+  - MATCH,DIRECT

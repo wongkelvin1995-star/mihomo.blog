@@ -1,0 +1,244 @@
+---
+import Doc, { type DocMeta } from '../../layouts/Doc.astro';
+import { SITE, STATIC_PAGES } from '../../data/site';
+import { DIFF_LIMITS } from '../../lib/diff';
+
+const page = STATIC_PAGES.find((p) => p.path === '/lab/config-diff/')!;
+const meta: DocMeta = {
+  path: page.path,
+  title: page.title,
+  h1: page.h1,
+  description: page.description,
+  section: 'lab',
+  updated: page.updated,
+  checkedAt: SITE.checkedAt,
+  applies: '任意文本；顶层字段说明针对 Mihomo 配置',
+  verify: 'tool',
+  sources: ['wiki-syntax', 'mihomo-src-config'],
+  related: ['/config/override/', '/course/update-backup/', '/troubleshooting/subscription-update/', '/lab/', '/lab/yaml-check/'],
+};
+const headings = [
+  { depth: 2, slug: 'tool', text: '对比工具' },
+  { depth: 2, slug: 'when', text: '什么时候用得上' },
+  { depth: 2, slug: 'read', text: '怎样读结果' },
+  { depth: 2, slug: 'safe', text: '粘贴之前：脱敏' },
+  { depth: 2, slug: 'limits', text: '局限' },
+];
+---
+
+<Doc meta={meta} headings={headings} article={false} wide>
+  <p style="max-width:78ch">
+    <strong>Mihomo 配置对比</strong>工具：把两份配置文本分别贴进左右两栏，在浏览器本地逐行比较，标出新增与删除的行，并指出哪些顶层字段发生了变化。适合回答“订阅更新后到底变了什么”“升级前后我改过哪里”这类问题。
+  </p>
+
+  <h2 id="tool">对比工具</h2>
+  <section class="tool" aria-label="配置差异对比" data-no-copy>
+    <noscript>
+      <p class="notice">这个工具需要浏览器脚本才能运行。没有脚本时，可以在本机用系统自带的比较命令：Windows 的 <code>fc 旧文件 新文件</code>，macOS 与 Linux 的 <code>diff -u 旧文件 新文件</code>。</p>
+    </noscript>
+    <div class="notice">
+      <p><strong>先脱敏再粘贴。</strong>内容不会上传，但请把服务器地址、密码、<code>secret</code> 与订阅地址换成占位符，避免截图或共享屏幕时泄露。</p>
+    </div>
+    <div class="tool-cols">
+      <div class="field">
+        <label for="diff-left">左：旧的 / 修改前</label>
+        <textarea id="diff-left" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="粘贴第一份文本……"></textarea>
+      </div>
+      <div class="field">
+        <label for="diff-right">右：新的 / 修改后</label>
+        <textarea id="diff-right" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="粘贴第二份文本……"></textarea>
+      </div>
+    </div>
+    <div class="tool-actions">
+      <button class="btn btn-primary btn-sm" type="button" id="diff-run" disabled>比较</button>
+      <button class="btn btn-ghost btn-sm" type="button" id="diff-example" disabled>载入示例</button>
+      <button class="btn btn-ghost btn-sm" type="button" id="diff-swap" disabled>交换左右</button>
+      <button class="btn btn-ghost btn-sm" type="button" id="diff-clear" disabled>清除输入与结果</button>
+      <label style="display:inline-flex;align-items:center;gap:6px;font-size:.9rem">
+        <input type="checkbox" id="diff-only" checked /> 只显示变化及其前后 3 行
+      </label>
+    </div>
+    <p class="muted" style="font-size:.86rem">
+      上限：每侧 {DIFF_LIMITS.maxLines} 行、{DIFF_LIMITS.maxChars.toLocaleString('en-US')} 个字符。差异特别大时会退化为“整段删除 + 整段新增”。
+    </p>
+    <div class="tool-output" id="diff-summary" role="status" aria-live="polite" aria-label="比较结论">
+      <p class="muted">结论会显示在这里。</p>
+    </div>
+    <h3 style="margin-top:var(--space-5)">逐行差异</h3>
+    <ol class="diff" id="diff-list" aria-label="逐行差异"></ol>
+  </section>
+
+  <div style="max-width:78ch">
+    <h2 id="when">什么时候用得上</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="配置对比的使用场景">
+      <table>
+        <thead>
+          <tr><th scope="col">场景</th><th scope="col">左边放</th><th scope="col">右边放</th><th scope="col">重点看</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>订阅更新后行为变了</td><td>更新前备份的配置</td><td>更新后的配置</td><td>rules、proxy-groups 有没有被整段替换</td></tr>
+          <tr><td>想确认覆写是否生效</td><td>订阅原文</td><td>客户端最终生效的配置</td><td>你写的覆写内容是否出现在右边</td></tr>
+          <tr><td>升级内核或客户端之前</td><td>当前可用的配置</td><td>准备启用的新配置</td><td>有没有多出 tun、allow-lan、external-controller</td></tr>
+          <tr><td>照教程改完后出错</td><td>改之前的备份</td><td>现在的配置</td><td>除了想改的那几行，还动了什么</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="read">怎样读结果</h2>
+    <ul>
+      <li><strong>逐行差异</strong>：<code>-</code> 开头、橙色底的行只在左边有；<code>+</code> 开头、绿色底的行只在右边有；前两列分别是左、右两侧的行号。一行被修改，会显示成一删一增。</li>
+      <li><strong>顶层字段变化</strong>：工具按“顶格书写的键”把文本粗分成段，告诉你哪些段是新增的、被删除的、内容变了的。空行与注释不算变化。</li>
+      <li><strong>需要留意的变化</strong>：如果变化涉及 <code>allow-lan</code>、<code>external-controller</code>、<code>secret</code>、<code>tun</code>、<code>dns</code> 这些会影响暴露面或系统网络的字段，结论里会单独点出来。</li>
+      <li><strong>疑似凭据行数</strong>：工具会数一数两侧有多少行看起来含有密码、密钥或服务器地址，只给数量、不显示内容，提醒你分享截图前再检查一遍。</li>
+    </ul>
+
+    <h2 id="safe">粘贴之前：脱敏</h2>
+    <p>配置文件里通常有这些敏感内容，分享给任何人之前都应该替换掉：</p>
+    <ul>
+      <li>节点的 <code>server</code>、<code>password</code>、<code>uuid</code>、<code>private-key</code> 等字段；</li>
+      <li>proxy-providers 与 rule-providers 里带有 token 的 <code>url</code>；</li>
+      <li>控制端点的 <code>secret</code>，以及 <code>authentication</code> 里的用户名和密码。</li>
+    </ul>
+    <p>替换成 <code>&lt;服务器地址&gt;</code> 这样的占位符即可，两份文本用同样的占位符，就不会影响比较结果。订阅地址本身就是凭据，一旦泄露应当到服务方重置，见<a href="/course/client-config/">导入配置与凭据保护</a>。</p>
+
+    <h2 id="limits">局限</h2>
+    <ul>
+      <li>这是<strong>纯文本</strong>比较，不理解 YAML 的含义。同一个意思换一种写法（改了缩进宽度、把多行写成一行、调换了键的顺序）都会被当成差异。</li>
+      <li>顶层字段的切分只认顶格书写的键，对整份写成 JSON 风格的配置无效。</li>
+      <li>它不判断哪份配置“正确”，也不检查语法。语法请用 <a href="/lab/yaml-check/">YAML 语法检查</a>，语义请用内核的 <code>-t</code> 检查。</li>
+      <li>内容不保存、不上传、不进入网址，所以也没有“分享链接”功能。需要留存结果时请自己另存，并注意脱敏。</li>
+    </ul>
+    <p>想把自己的改动和会被更新覆盖的内容分开管理，从根本上减少这类比较，见<a href="/config/override/">覆写</a>与模板库里的<a href="/templates/">覆写与备份范例</a>。</p>
+  </div>
+</Doc>
+
+<script>
+  import { changedTopKeys, countSensitiveLines, diffLines, type DiffOp } from '../../lib/diff';
+  import { DIFF_LEFT, DIFF_RIGHT } from '../../lib/lab-examples';
+
+  const left = document.getElementById('diff-left') as HTMLTextAreaElement;
+  const right = document.getElementById('diff-right') as HTMLTextAreaElement;
+  const summary = document.getElementById('diff-summary') as HTMLElement;
+  const list = document.getElementById('diff-list') as HTMLElement;
+  const only = document.getElementById('diff-only') as HTMLInputElement;
+  const byId = (id: string) => document.getElementById(id) as HTMLButtonElement;
+  const WATCH = ['allow-lan', 'bind-address', 'external-controller', 'secret', 'authentication', 'tun', 'dns', 'external-ui'];
+  const CONTEXT = 3;
+  const MAX_RENDER = 4000;
+
+  // 所有内容都通过 textContent 写入：粘贴进来的文本永远不会被当作 HTML 渲染
+  const el = (tag: string, text?: string, cls?: string) => {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
+  };
+
+  function row(op: DiffOp) {
+    const li = el('li', undefined, op.type === 'add' ? 'add' : op.type === 'del' ? 'del' : '');
+    li.append(
+      el('span', op.a === undefined ? '' : String(op.a), 'ln'),
+      el('span', op.b === undefined ? '' : String(op.b), 'ln'),
+      el('span', op.type === 'add' ? '+' : op.type === 'del' ? '-' : ' ', 'sign'),
+      el('span', op.text),
+    );
+    return li;
+  }
+
+  function run() {
+    summary.replaceChildren();
+    list.replaceChildren();
+    if (left.value === '' && right.value === '') {
+      summary.append(el('p', '两边都是空的。请粘贴要比较的文本，或点“载入示例”。', 'result-err'));
+      return;
+    }
+    let result;
+    try {
+      result = diffLines(left.value, right.value);
+    } catch (err) {
+      summary.append(el('p', '比较过程中出现了意外错误，输入没有被处理。', 'result-err'), el('p', String((err as Error).message), 'muted'));
+      return;
+    }
+    if (result.error) {
+      summary.append(el('p', result.error, 'result-err'));
+      return;
+    }
+    if (result.added === 0 && result.removed === 0) {
+      summary.append(el('p', '两份文本逐行完全相同（忽略换行符类型的差别）。', 'result-ok'));
+      return;
+    }
+    summary.append(el('p', `共 ${result.removed} 行只在左边，${result.added} 行只在右边。`, 'result-ok'));
+    if (result.degraded) summary.append(el('p', '两份文本差异很大，已退化为“整段删除 + 整段新增”显示，不再逐行对齐。', 'muted'));
+
+    const keys = changedTopKeys(left.value, right.value);
+    const parts: string[] = [];
+    if (keys.changed.length) parts.push(`内容有变化：${keys.changed.join('、')}`);
+    if (keys.added.length) parts.push(`右边新增：${keys.added.join('、')}`);
+    if (keys.removed.length) parts.push(`右边没有了：${keys.removed.join('、')}`);
+    if (parts.length) {
+      summary.append(el('p', `顶层字段——${parts.join('；')}。另有 ${keys.unchanged} 个顶层字段没有变化。`));
+      const touched = [...keys.changed, ...keys.added, ...keys.removed].filter((k) => WATCH.includes(k));
+      if (touched.length) {
+        summary.append(el('p', `请留意：${touched.join('、')} 发生了变化。这些字段影响对外暴露面或系统网络，请确认是你的本意。`, 'result-err'));
+      }
+    } else {
+      summary.append(el('p', '没有识别到顶层字段层面的变化（可能只是注释、空行或格式不同）。', 'muted'));
+    }
+    const sensitive = countSensitiveLines(left.value) + countSensitiveLines(right.value);
+    if (sensitive > 0) {
+      summary.append(el('p', `两侧共有 ${sensitive} 行看起来含有凭据或服务器地址。分享截图或结果之前请先脱敏。`, 'result-err'));
+    }
+
+    // 只显示变化及其上下文
+    let ops = result.ops;
+    const gaps = new Set<number>();
+    if (only.checked) {
+      const keep = new Array<boolean>(ops.length).fill(false);
+      ops.forEach((op, i) => {
+        if (op.type === 'eq') return;
+        for (let j = Math.max(0, i - CONTEXT); j <= Math.min(ops.length - 1, i + CONTEXT); j++) keep[j] = true;
+      });
+      const filtered: DiffOp[] = [];
+      let prevKept = true;
+      ops.forEach((op, i) => {
+        if (keep[i]) {
+          if (!prevKept) gaps.add(filtered.length);
+          filtered.push(op);
+        }
+        prevKept = Boolean(keep[i]);
+      });
+      ops = filtered;
+    }
+    const frag = document.createDocumentFragment();
+    ops.slice(0, MAX_RENDER).forEach((op, i) => {
+      if (gaps.has(i)) {
+        const gap = el('li');
+        gap.append(el('span', '', 'ln'), el('span', '', 'ln'), el('span', '⋯', 'sign'), el('span', '（省略未变化的行）', 'muted'));
+        frag.append(gap);
+      }
+      frag.append(row(op));
+    });
+    list.append(frag);
+    if (ops.length > MAX_RENDER) summary.append(el('p', `差异行太多，只显示了前 ${MAX_RENDER} 行。`, 'muted'));
+  }
+
+  byId('diff-run').addEventListener('click', run);
+  only.addEventListener('change', () => (left.value || right.value) && run());
+  byId('diff-example').addEventListener('click', () => {
+    left.value = DIFF_LEFT;
+    right.value = DIFF_RIGHT;
+    run();
+  });
+  byId('diff-swap').addEventListener('click', () => {
+    [left.value, right.value] = [right.value, left.value];
+    if (left.value || right.value) run();
+  });
+  byId('diff-clear').addEventListener('click', () => {
+    left.value = '';
+    right.value = '';
+    list.replaceChildren();
+    summary.replaceChildren(el('p', '已清除。', 'muted'));
+    left.focus();
+  });
+  for (const id of ['diff-run', 'diff-example', 'diff-swap', 'diff-clear']) byId(id).disabled = false;
+</script>

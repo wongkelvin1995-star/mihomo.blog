@@ -1,0 +1,6 @@
+# 自定义标签：解析器不认识的标签不能导致代码执行或对象实例化
+mixed-port: 7890
+payload: !!python/object/apply:os.system ["echo should-never-run"]
+note: !custom-tag "plain text"
+rules:
+  - MATCH,DIRECT

@@ -1,0 +1,46 @@
+# ---------------------------------------------------------------------------
+# Mihomo 规则匹配学习示例（本地演示）
+# 来源：https://mihomo.blog/templates/   文件：rules-demo.yaml
+# 适用：Mihomo v1.19.35（稳定版）；字段含义对照上游文档 commit ae1be0ea
+# 验证程度：已通过 YAML 语法检查与内核配置检查（mihomo -t，v1.19.35，2026-12-24）；
+#           这只说明内核接受这份配置，没有启动运行，也没有做联网测试
+#
+# 用途：观察“自上而下、先命中者生效”。所有策略只指向内置的 DIRECT / REJECT，
+#       不含任何节点，因此不会把流量发往第三方代理服务器。
+# 运行影响：只在本机 127.0.0.1:7890 监听；命中 REJECT 的示例域名会被拒绝连接。
+# 配套工具：把 rules 部分粘贴到 https://mihomo.blog/lab/rule-match/ 可离线模拟。
+# 回退：结束内核即可。
+# ---------------------------------------------------------------------------
+
+mixed-port: 7890
+allow-lan: false
+mode: rule
+log-level: info
+
+proxies: []
+
+proxy-groups:
+  # 用一个只含内置出站的 select 组，演示“规则指向组、组再决定出口”。
+  - name: "演示出口"
+    type: select
+    proxies:
+      - DIRECT
+      - REJECT
+
+rules:
+  # 1. 完整域名：只匹配 ads.example.com 本身。
+  - DOMAIN,ads.example.com,REJECT
+
+  # 2. 域名后缀：匹配 example.com 及其所有子域，但不匹配 notexample.com。
+  #    注意它写在第 1 条之后——如果顺序反过来，ads.example.com 会先被这一条命中。
+  - DOMAIN-SUFFIX,example.com,演示出口
+
+  # 3. 域名关键字：域名中包含 tracker 即匹配，范围很宽，容易误伤。
+  - DOMAIN-KEYWORD,tracker,REJECT
+
+  # 4. 目标 IP 段。no-resolve 表示：请求是域名时，不为了匹配这一条去做 DNS 解析。
+  - IP-CIDR,192.0.2.0/24,DIRECT,no-resolve
+  - IP-CIDR,2001:db8::/32,DIRECT,no-resolve
+
+  # 5. 兜底：前面都没命中时走这里。MATCH 必须放在最后。
+  - MATCH,DIRECT

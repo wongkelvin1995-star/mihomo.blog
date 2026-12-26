@@ -1,0 +1,181 @@
+---
+import '../styles/global.css';
+import EcgBackground from '../components/EcgBackground.astro';
+import Logo from '../components/Logo.astro';
+import { FOOTER_LINKS, NAV, SITE } from '../data/site';
+import { absolute, fullTitle } from '../lib/seo';
+
+interface Props {
+  title: string;
+  description: string;
+  /** 站内路径，如 /config/rules/ */
+  path: string;
+  ogTitle?: string;
+  ogType?: 'website' | 'article';
+  noindex?: boolean;
+  isHome?: boolean;
+  jsonLd?: object[];
+}
+
+const { title, description, path, ogTitle, ogType = 'website', noindex = false, isHome = false, jsonLd = [] } = Astro.props;
+const canonical = absolute(path);
+const pageTitle = fullTitle(title, isHome);
+const activeRoot = '/' + (path.split('/')[1] ?? '') + (path === '/' ? '' : '/');
+const isActive = (href: string) => (href === '/' ? path === '/' : activeRoot === href);
+---
+
+<!doctype html>
+<html lang={SITE.lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex, follow" />}
+    <meta name="theme-color" content="#0B1820" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <link rel="alternate" type="application/rss+xml" title={`${SITE.name} 更新`} href="/rss.xml" />
+    <link rel="sitemap" href="/sitemap.xml" />
+
+    <meta property="og:site_name" content={SITE.name} />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:title" content={ogTitle ?? title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={absolute('/og.png')} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Mihomo 中文学习指南：下载、课程与配置实验室" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={ogTitle ?? title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={absolute('/og.png')} />
+
+    <script is:inline src="/theme-init.js"></script>
+    {jsonLd.map((data) => <script is:inline type="application/ld+json" set:html={JSON.stringify(data)} />)}
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳到正文</a>
+    <EcgBackground />
+    <header class="site-header on-dark">
+      <div class="container bar">
+        <a class="brand" href="/">
+          <Logo />
+          <span>{SITE.shortName}<span class="brand-sub">　独立中文学习站</span><span class="sr-only">，回到首页</span></span>
+        </a>
+        <nav class="site-nav" aria-label="主导航">
+          <ul>
+            {
+              NAV.map((item) => (
+                <li>
+                  <a href={item.href} aria-current={path === item.href ? 'page' : undefined} data-active={isActive(item.href) ? 'true' : undefined}>
+                    {item.label}
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
+        </nav>
+        <div class="header-tools">
+          <a class="icon-btn" href="/search/" aria-label="站内搜索">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"
+              ><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg
+            >
+            <span class="sr-only">搜索</span>
+          </a>
+          <button class="icon-btn theme-toggle" type="button" id="theme-toggle" aria-label="切换深色或浅色阅读主题" aria-pressed="false">
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"
+              ><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
+              ></path></svg
+            >
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+              ><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"></path></svg
+            >
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <slot />
+    </main>
+
+    <footer class="site-footer on-dark">
+      <div class="container">
+        <div class="footer-grid">
+          <div>
+            <h2>关于本站</h2>
+            <p>
+              {SITE.name}是一个{SITE.disclaimer}所有下载链接都直达上游 GitHub 发行页，本站不托管、不修改任何安装包，也不提供节点或订阅。
+            </p>
+          </div>
+          <div>
+            <h2>学习</h2>
+            <ul>
+              {NAV.slice(1).filter((n) => !FOOTER_LINKS.some((f) => f.href === n.href)).map((n) => <li><a href={n.href}>{n.label}</a></li>)}
+            </ul>
+          </div>
+          <div>
+            <h2>站点</h2>
+            <ul>
+              {FOOTER_LINKS.map((n) => <li><a href={n.href}>{n.label}</a></li>)}
+            </ul>
+          </div>
+          <div>
+            <h2>使用边界</h2>
+            <p>
+              内容仅用于在你有权管理的设备与网络中学习和配置开源软件。本站不对任何网络服务的可用性作出表述，示例中不含真实服务器、订阅地址或密钥。
+            </p>
+          </div>
+        </div>
+        <p class="legal">
+          内容核验日期 {SITE.checkedAt}，对应 Mihomo 稳定版 {SITE.kernelStable}。Mihomo、Clash Verge Rev、Clash Party 等名称归各自项目所有，本站与 MetaCubeX
+          及各客户端项目无隶属或合作关系。发现错误请到<a href="/contact/">纠错页</a>反馈。
+        </p>
+      </div>
+    </footer>
+
+    <script>
+      // 主题切换：只把 light/dark 存进 localStorage 的 theme 键
+      const btn = document.getElementById('theme-toggle');
+      const root = document.documentElement;
+      const sync = () => btn?.setAttribute('aria-pressed', String(root.dataset.theme === 'dark'));
+      sync();
+      btn?.addEventListener('click', () => {
+        const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        root.dataset.theme = next;
+        try {
+          localStorage.setItem('theme', next);
+        } catch {
+          /* 存不了就只在本页生效 */
+        }
+        sync();
+      });
+
+      // 给代码块加“复制”按钮。表格与代码块的外层容器在构建时已经静态生成（见 astro.config.mjs），
+      // 这里只追加一个绝对定位的按钮，不改动版面；没有脚本时代码仍可手动选择。
+      for (const holder of document.querySelectorAll<HTMLElement>('.prose .code-holder')) {
+        if (holder.closest('[data-template], [data-no-copy]')) continue; // 这些区域自带复制按钮或不需要
+        const pre = holder.querySelector('pre');
+        if (!pre || !navigator.clipboard) continue;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'copy-btn';
+        b.textContent = '复制';
+        b.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(pre.innerText);
+            b.textContent = '已复制';
+          } catch {
+            b.textContent = '复制失败，请手动选择';
+          }
+          setTimeout(() => (b.textContent = '复制'), 1800);
+        });
+        holder.append(b);
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,32 @@
+# 语法有效，但引用关系有问题，用来测试字段提示
+mixed-port: 7890
+allow-lan: false
+proxies:
+  - name: "节点A"
+    type: socks5
+    server: 192.0.2.10
+    port: 1080
+  - name: "节点A"
+    type: socks5
+    server: 192.0.2.11
+    port: 1080
+proxy-groups:
+  - name: "手动选择"
+    type: select
+    proxies:
+      - "节点A"
+      - "不存在的节点"
+    use:
+      - "不存在的集合"
+rule-providers:
+  unused-set:
+    type: inline
+    behavior: domain
+    payload:
+      - "+.example.org"
+rules:
+  - DOMAIN-SUFFIX,example.com,不存在的策略
+  - RULE-SET,missing-set,DIRECT
+  - DOMAIN,incomplete.example.com
+  - MATCH,DIRECT
+  - DOMAIN,after-match.example.com,手动选择

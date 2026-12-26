@@ -1,0 +1,101 @@
+---
+/** 首页的机场资料卡片（推广内容）。数据来自 data/providers.json；推广链接一律带 rel="sponsored nofollow noopener"。 */
+import data from '../../data/providers.json';
+---
+
+<ul class="pv-grid">
+  {
+    data.providers.map((p) => (
+      <li class="pv-card">
+        <h3>
+          <a href={`/subscription/#${p.id}`}>{p.name}</a>
+        </h3>
+        <p class="pv-price">
+          <strong>¥{p.fromPrice}</strong>/月起 · {p.fromTraffic}
+        </p>
+        <p class="pv-line">{p.lineShort}</p>
+        <p class="pv-code">
+          <code>{p.code.value}</code> {p.code.discount}
+          <span>{p.code.short}</span>
+        </p>
+        <p class="pv-links">
+          <a href={`/subscription/#${p.id}`} aria-label={`查看介绍：${p.name}`}>
+            查看介绍
+          </a>
+          <a class="btn btn-ghost btn-sm" href={p.url} target="_blank" rel="sponsored nofollow noopener" aria-label={`前往官网 ↗ ${p.name}（推广链接，新窗口打开）`}>
+            前往官网 ↗
+          </a>
+        </p>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  .pv-grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--space-3);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 218px), 1fr));
+  }
+  @media (max-width: 560px) {
+    .pv-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .pv-grid .pv-card {
+      padding: 12px;
+    }
+    .pv-grid .pv-links .btn {
+      width: 100%;
+      padding-inline: 6px;
+    }
+  }
+  .pv-card {
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: var(--space-4);
+  }
+  .pv-card h3 {
+    font-size: 1.08rem;
+    margin: 0 0 2px;
+  }
+  .pv-card h3 a {
+    color: var(--text);
+    text-decoration: none;
+  }
+  .pv-card h3 a:hover {
+    color: var(--link);
+  }
+  .pv-card p {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.6;
+    color: var(--text-muted);
+  }
+  .pv-price strong {
+    font-size: 1.15rem;
+    color: var(--text);
+  }
+  .pv-code {
+    padding-top: 6px;
+  }
+  .pv-code span {
+    display: block;
+    font-size: 0.82rem;
+  }
+  .pv-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: auto !important;
+    padding-top: var(--space-3);
+  }
+</style>

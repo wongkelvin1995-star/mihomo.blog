@@ -1,0 +1,158 @@
+---
+import Doc, { type DocMeta } from '../../layouts/Doc.astro';
+import { SITE, STATIC_PAGES } from '../../data/site';
+
+const page = STATIC_PAGES.find((p) => p.path === '/lab/')!;
+const meta: DocMeta = {
+  path: page.path,
+  title: page.title,
+  h1: page.h1,
+  description: page.description,
+  section: 'lab',
+  updated: page.updated,
+  checkedAt: SITE.checkedAt,
+  applies: `Mihomo ${SITE.kernelStable}（稳定版）`,
+  verify: 'tool',
+  duration: page.duration,
+  prereqs: ['/config/', '/config/rules/'],
+  goals: ['知道三个本地工具各自能回答什么问题、不能回答什么问题', '用一次不含任何节点的最小实验，把“语法 → 内核检查 → 运行 → 观察 → 回退”完整走一遍', '排查问题时能说清楚某个结论来自模拟还是来自真实运行'],
+  sources: ['yaml-lib', 'wiki-rules', 'mihomo-src-main', 'mihomo-src-config'],
+  related: ['/templates/', '/course/', '/troubleshooting/', '/course/cli/', '/privacy/'],
+  quiz: [
+    { q: '本地 YAML 检查通过后，下一步应该做什么？', a: '用你安装的那个版本的内核运行 mihomo -t -d 配置目录。语法检查只说明文本是合法的 YAML，字段和取值是否被接受要由内核判断。' },
+    { q: '规则匹配模拟器显示“不确定”是什么意思？', a: '命中点之前有它不模拟的规则（例如 IP-CIDR、GEOSITE、RULE-SET）。真实内核可能在那些规则处就已经命中，所以模拟结论只能当作参考。' },
+    { q: '结业实验为什么用一份没有任何节点的配置？', a: '这样每一步验证的都只是“内核与配置本身”，不会把问题和节点、订阅、网络服务混在一起，也不需要任何凭据。' },
+  ],
+};
+const headings = [
+  { depth: 2, slug: 'tools', text: '工具一览' },
+  { depth: 2, slug: 'boundary', text: '模拟与实测的边界' },
+  { depth: 2, slug: 'privacy', text: '隐私优先的设计' },
+  { depth: 2, slug: 'capstone', text: '结业实验：最小可复现流程' },
+  { depth: 3, slug: 'step1', text: '第 1 步　本地语法检查' },
+  { depth: 3, slug: 'step2', text: '第 2 步　内核配置检查' },
+  { depth: 3, slug: 'step3', text: '第 3 步　无凭据试运行' },
+  { depth: 3, slug: 'step4', text: '第 4 步　观察' },
+  { depth: 3, slug: 'step5', text: '第 5 步　回退' },
+  { depth: 2, slug: 'errors', text: '常见错误' },
+];
+---
+
+<Doc meta={meta} headings={headings}>
+  <p>
+    配置实验室是一组 <strong>Mihomo 配置工具</strong>：它们只在你的浏览器里运行，用来在动真实环境之前先把语法、规则顺序和改动范围看清楚。这一页说明每个工具的用途与界限，并给出一套不需要任何节点的结业实验。
+  </p>
+
+  <h2 id="tools">工具一览</h2>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="实验室工具一览">
+    <table>
+      <thead>
+        <tr><th scope="col">工具</th><th scope="col">它回答的问题</th><th scope="col">它回答不了的问题</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row"><a href="/lab/yaml-check/">YAML 语法检查</a></th>
+          <td>这段文本是不是合法的 YAML？错在第几行？有没有明显的风险设置或引用错误？</td>
+          <td>内核是否接受这份配置；能否联网</td>
+        </tr>
+        <tr>
+          <th scope="row"><a href="/lab/rule-match/">规则匹配模拟</a></th>
+          <td>对于一个域名，哪条域名类规则会先命中？顺序调换后有什么不同？</td>
+          <td>IP、GEOSITE、规则集合等规则的结果；DNS 与嗅探的影响；代理组最终选了谁</td>
+        </tr>
+        <tr>
+          <th scope="row"><a href="/lab/config-diff/">配置差异对比</a></th>
+          <td>两份配置逐行差在哪里？哪些顶层字段变了？</td>
+          <td>哪一份是“对的”；差异会带来什么实际行为</td>
+        </tr>
+        <tr>
+          <th scope="row"><a href="/templates/">配置模板库</a></th>
+          <td>某个字段的规范写法是什么样的？</td>
+          <td>替你决定用哪些节点与服务</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="boundary">模拟与实测的边界</h2>
+  <p>排查问题时，请始终分清一个结论的来源：</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="结论来源的可信程度">
+    <table>
+      <thead>
+        <tr><th scope="col">结论来自</th><th scope="col">说明了什么</th><th scope="col">可以当作</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">本站的实验室工具</th><td>在工具支持的范围内，按文档描述的规则推演出的结果</td><td>理解原理、缩小范围的参考</td></tr>
+        <tr><th scope="row">内核的 <code>-t</code> 检查</th><td>你所用版本的内核接受这份配置</td><td>配置能否加载的权威结论</td></tr>
+        <tr><th scope="row">内核运行时的日志与连接记录</th><td>某一条真实请求实际命中了什么、从哪里出去</td><td>行为层面的唯一证据</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>工具内置的示例数据全部使用 <code>example.com</code> 一类保留域名与文档保留网段，它们是演示数据，不对应任何真实网络，也不代表任何服务的状态。</p>
+
+  <h2 id="privacy">隐私优先的设计</h2>
+  <ul>
+    <li><strong>没有后端</strong>：全站是静态页面，工具的逻辑随页面一起下载，在本地执行。</li>
+    <li><strong>不发起外部请求</strong>：站点的内容安全策略只允许页面连接本站自身，工具不会、也不能把输入发往别处。</li>
+    <li><strong>不保存</strong>：输入不写入本地存储、Cookie 或网址。浏览器里唯一会被保存的是深色 / 浅色主题偏好。</li>
+    <li><strong>不统计输入</strong>：没有针对输入内容的埋点。</li>
+    <li><strong>只当纯文本</strong>：粘贴的内容不会被当作网页代码渲染，YAML 里的自定义标签也不会被执行。</li>
+    <li><strong>有上限、可清除</strong>：每个工具都限制了输入大小，并提供“清除”按钮。</li>
+  </ul>
+  <p>即便如此，仍建议粘贴前把服务器地址、密码与订阅地址换成占位符——这能防止截图、录屏或他人看到屏幕时泄露。完整说明见<a href="/privacy/">隐私</a>。</p>
+
+  <h2 id="capstone">结业实验：最小可复现流程</h2>
+  <p>
+    这是课程 L5 的收尾练习。全程使用模板库的<a href="/templates/files/minimal-local.yaml">最小学习配置</a>：只有一个本机入口和一条 <code>MATCH,DIRECT</code>，没有节点、没有凭据、不改系统路由。每一步只证明它自己那一层，后一步不能被前一步代替。
+  </p>
+  <blockquote>
+    <p><strong>前提</strong>：在你自己有权管理的设备上进行；已经按<a href="/download/">下载中心</a>拿到并校验过内核，或者使用自带内核的图形客户端。第 1、2 步本站用 {SITE.kernelStable} 实际执行过；第 3 步起本站没有做过，“应当看到”是按源码与文档写出的预期。</p>
+  </blockquote>
+
+  <h3 id="step1">第 1 步　本地语法检查</h3>
+  <p>把最小配置粘贴进 <a href="/lab/yaml-check/">YAML 语法检查</a>。应当看到“语法检查通过”，没有警告。</p>
+  <p><em>证明了</em>：文本是合法的 YAML。<em>没有证明</em>：内核认不认这些字段。</p>
+
+  <h3 id="step2">第 2 步　内核配置检查</h3>
+  <p>新建一个空目录，把文件保存为其中的 <code>config.yaml</code>，然后运行：</p>
+  <pre><code>mihomo -v
+mihomo -t -d 你的配置目录</code></pre>
+  <p>第一条命令输出版本信息，记下它。第二条命令以 <code>test is successful</code> 结尾并退出（实际输出见<a href="/course/cli/">命令行</a>）。图形客户端用户没有这一步，改为在客户端里导入这份文件并确认它能被启用。</p>
+  <p><em>证明了</em>：这个版本的内核接受这份配置。<em>没有证明</em>：运行起来之后的行为。</p>
+
+  <h3 id="step3">第 3 步　无凭据试运行</h3>
+  <p>前台启动内核，让它一直开着：</p>
+  <pre><code>mihomo -d 你的配置目录</code></pre>
+  <p>日志里应当出现在 <code>127.0.0.1:7890</code> 上监听混合端口的记录。此时系统的其他部分没有任何变化——没有程序会自动使用这个端口。</p>
+
+  <h3 id="step4">第 4 步　观察</h3>
+  <p>另开一个终端，只让这一条命令走代理，访问一个你自己的网站，或其他你有权测试的地址：</p>
+  <pre><code>curl -I -x http://127.0.0.1:7890 https://你自己的域名/</code></pre>
+  <p>回到内核的终端，日志里应当出现这条请求，并标明它命中了 <code>MATCH</code>、出口为 <code>DIRECT</code>。这一行日志才是“请求确实经过了内核并按规则处理”的证据。把配置里的 <code>log-level</code> 临时改成 <code>debug</code> 可以看到更多细节，用完改回 <code>info</code>。</p>
+  <p><em>证明了</em>：这一条请求的实际路径。<em>没有证明</em>：其他程序、其他域名的情况。</p>
+
+  <h3 id="step5">第 5 步　回退</h3>
+  <ol>
+    <li>在内核的终端按 Ctrl+C 结束它。</li>
+    <li>再执行一次上面的 curl 命令：应当因为连不上 <code>127.0.0.1:7890</code> 而失败，说明入口已经关闭。</li>
+    <li>去掉 <code>-x</code> 参数再执行一次：应当恢复为实验前的直接访问。</li>
+    <li>不再需要时，删除这个配置目录。</li>
+  </ol>
+  <p>到这里，你已经用最小的代价验证了整条链路。之后每增加一类配置（节点、代理组、规则、DNS、TUN），都可以重复这五步：一次只加一样，每次都能说清楚哪一步证明了什么。</p>
+
+  <h2 id="errors">常见错误</h2>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="使用实验室时的常见错误">
+    <table>
+      <thead>
+        <tr><th scope="col">做法</th><th scope="col">问题</th><th scope="col">改成</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>语法检查通过就认为配置没问题</td><td>字段拼错、取值非法都不属于语法错误</td><td>再用内核的 <code>-t</code> 检查</td></tr>
+        <tr><td>模拟器显示命中某条规则，就认定线上也是如此</td><td>模拟不涉及 DNS、IP、规则集合与嗅探</td><td>以内核的连接记录为准</td></tr>
+        <tr><td>把带真实凭据的配置贴进各种在线工具</td><td>你无法确认别的网站如何处理它</td><td>先脱敏；只使用明确说明本地处理的工具</td></tr>
+        <tr><td>一次改很多处再测试</td><td>出问题时无法判断是哪一处造成的</td><td>一次只改一项，改完走一遍五步流程</td></tr>
+        <tr><td>实验做完忘了恢复</td><td>程序的代理设置还指向已经关闭的端口，表现为“断网”</td><td>结束时检查并恢复代理设置，见<a href="/troubleshooting/no-network/">无法联网</a></td></tr>
+      </tbody>
+    </table>
+  </div>
+</Doc>

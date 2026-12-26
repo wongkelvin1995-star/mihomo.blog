@@ -1,0 +1,83 @@
+# ---------------------------------------------------------------------------
+# Mihomo 代理组学习示例（占位模板，不能直接运行）
+# 来源：https://mihomo.blog/templates/   文件：proxy-groups-demo.yaml
+# 适用：Mihomo v1.19.35（稳定版）；字段含义对照上游文档 commit ae1be0ea
+# 验证程度：只做过 YAML 语法验证，未用内核执行
+#
+# 用途：对照阅读 select / url-test / fallback / load-balance 四种代理组的写法，
+#       以及“规则 → 代理组 → 节点”的引用关系。
+# 为什么不能直接运行：
+#   1. 节点地址使用文档保留网段 192.0.2.0/24，不指向任何真实服务器；
+#   2. 健康检查地址是占位符，必须换成你有权访问、允许被探测的端点。
+# 使用方法：把 proxies 换成你自己有权使用的节点，把 <...> 占位符全部替换，
+#           然后运行 mihomo -t 检查。
+# 回退：这是独立文件，不要直接覆盖正在使用的配置；先另存再比较差异。
+# ---------------------------------------------------------------------------
+
+mixed-port: 7890
+allow-lan: false
+mode: rule
+log-level: info
+
+# 占位节点：192.0.2.0/24 是 RFC 5737 保留的文档示例网段，不可路由。
+proxies:
+  - name: "示例节点-A"
+    type: socks5
+    server: 192.0.2.10
+    port: 1080
+  - name: "示例节点-B"
+    type: socks5
+    server: 192.0.2.11
+    port: 1080
+  - name: "示例节点-C"
+    type: socks5
+    server: 192.0.2.12
+    port: 1080
+
+proxy-groups:
+  # select：手动选择。列表第一项是默认选中项，组内可以引用其他代理组。
+  - name: "手动选择"
+    type: select
+    proxies:
+      - "自动测速"
+      - "故障转移"
+      - "示例节点-A"
+      - DIRECT
+
+  # url-test：定期访问 url，自动选延迟最低的节点。
+  - name: "自动测速"
+    type: url-test
+    proxies:
+      - "示例节点-A"
+      - "示例节点-B"
+      - "示例节点-C"
+    url: "<换成你有权访问的健康检查地址>"
+    interval: 300        # 健康检查间隔，单位秒
+    timeout: 5000        # 单次检查超时，单位毫秒
+    lazy: true           # 没有流量用到本组时不主动测试（默认 true）
+
+  # fallback：按列表顺序使用第一个可用节点，前面的恢复后会切回去。
+  - name: "故障转移"
+    type: fallback
+    proxies:
+      - "示例节点-A"
+      - "示例节点-B"
+    url: "<换成你有权访问的健康检查地址>"
+    interval: 300
+
+  # load-balance：把连接分散到多个节点。strategy 可选
+  # round-robin / consistent-hashing / sticky-sessions。
+  - name: "负载均衡"
+    type: load-balance
+    proxies:
+      - "示例节点-B"
+      - "示例节点-C"
+    url: "<换成你有权访问的健康检查地址>"
+    interval: 300
+    strategy: consistent-hashing
+
+rules:
+  # 规则的最后一段是策略名：可以是代理组、节点，或内置的 DIRECT / REJECT。
+  - DOMAIN-SUFFIX,example.org,手动选择
+  - DOMAIN-SUFFIX,example.net,负载均衡
+  - MATCH,DIRECT

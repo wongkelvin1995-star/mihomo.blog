@@ -1,0 +1,177 @@
+---
+import Doc, { type DocMeta } from '../layouts/Doc.astro';
+import sourcesData from '../../data/sources.json';
+import { SITE, STATIC_PAGES } from '../data/site';
+import { getDocEntries } from '../lib/pages';
+
+const page = STATIC_PAGES.find((p) => p.path === '/sources/')!;
+const sources = sourcesData.sources as any[];
+const statusText = sourcesData.verifyStatusValues as Record<string, string>;
+const STATUS_LABEL: Record<string, string> = { verified: '已核验', reachable: '可访问', 'reference-only': '仅参考' };
+
+// 每个来源被多少个页面引用
+const docs = await getDocEntries();
+const usage = new Map<string, number>();
+for (const d of docs) for (const id of d.data.sources) usage.set(id, (usage.get(id) ?? 0) + 1);
+
+const groups = [
+  { title: '内核发行与源码', test: (s: any) => s.sourceId.startsWith('mihomo-') },
+  { title: '上游文档', test: (s: any) => s.sourceId.startsWith('wiki-') || s.sourceId === 'meta-docs' },
+  { title: '客户端与面板', test: (s: any) => ['metacubexd', 'verge-rev', 'clash-party', 'cmfa', 'flclash'].includes(s.sourceId) },
+  { title: '规范、工具与搜索引擎指南', test: (s: any) => ['go-amd64', 'yaml-spec', 'yaml-lib', 'bing-guidelines', 'bing-url-submission', 'indexnow-docs'].includes(s.sourceId) },
+  { title: '竞争研究（不作为事实来源）', test: (s: any) => s.verifyStatus === 'reference-only' },
+];
+
+const meta: DocMeta = {
+  path: page.path,
+  title: page.title,
+  h1: page.h1,
+  description: page.description,
+  section: 'support',
+  updated: page.updated,
+  checkedAt: SITE.checkedAt,
+  related: ['/about/', '/contact/', '/privacy/', '/official-links/', '/versions/'],
+};
+const headings = [
+  { depth: 2, slug: 'method', text: '核验方法' },
+  { depth: 2, slug: 'levels', text: '页面上的核验程度标签' },
+  { depth: 2, slug: 'anomalies', text: '核验中发现的异常' },
+  { depth: 2, slug: 'list', text: '来源清单' },
+  { depth: 2, slug: 'untested', text: '没有测试过的内容' },
+  { depth: 2, slug: 'media', text: '图片与素材' },
+  { depth: 2, slug: 'corrections', text: '更正政策' },
+];
+---
+
+<Doc meta={meta} headings={headings} article={false} wide>
+  <div style="max-width:78ch">
+    <p>
+      本站的技术事实只来自下面登记的 {sources.length} 个来源。每个来源都写明它对应的版本或提交、核验日期，以及本站用它支撑了哪些说法。站内每一页的底部都会列出该页依据的来源；这里是全站的总表与核验方法说明。
+    </p>
+
+    <h2 id="method">核验方法</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="核验方法">
+      <table>
+        <thead>
+          <tr><th scope="col">核验对象</th><th scope="col">做法</th><th scope="col">局限</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">版本、日期、文件名、大小、SHA-256</th><td>脚本读取 GitHub 公开的发行接口，校验仓库归属与下载地址前缀后写入数据文件</td><td>摘要取自 GitHub 接口的 digest 字段，本站只对 Windows amd64-v1 这一个内核压缩包下载后自行计算并比对一致</td></tr>
+          <tr><th scope="row">命令行参数</th><td>阅读 tag {SITE.kernelStable} 下 <code>main.go</code> 中的参数定义</td><td>是源码里的定义；其中只有 <code>-v</code>、<code>-t</code>、<code>-d</code> 实际执行过</td></tr>
+          <tr><th scope="row">字段默认值</th><td>阅读 tag {SITE.kernelStable} 下 <code>config/config.go</code> 的默认配置函数</td><td>只覆盖在默认配置里显式赋值的字段</td></tr>
+          <tr><th scope="row">字段含义与可选值</th><td>阅读上游文档仓库在指定提交下的中文源文件</td><td>上游文档针对 Alpha 分支，个别字段稳定版可能没有</td></tr>
+          <tr><th scope="row">客户端事实</th><td>阅读各项目默认分支的 README 与对应版本的发行说明</td><td>没有安装或运行这些客户端</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="levels">页面上的核验程度标签</h2>
+    <ul>
+      <li><strong>已对照上游文档与源码核验 · 未做联网实测</strong>：事实有来源，但没有在真实设备上运行验证。</li>
+      <li><strong>演示模板已过内核 -t 检查 · 占位模板仅语法验证 · 未启动运行</strong>：用于模板库。三份不含占位符的模板交给 {SITE.kernelStable} 内核做过配置检查，其余只通过了语法与安全规则检查。</li>
+      <li><strong>概念说明 · 不含可执行内容</strong>：解释性的页面。</li>
+      <li><strong>浏览器本地工具 · 结果仅为模拟</strong>：实验室工具页。</li>
+    </ul>
+    <p>站内的真实运行输出只有一类：2026-12-24 在 Windows amd64 上用 {SITE.kernelStable} 执行 <code>-v</code> 与 <code>-t</code> 的结果，引用处都写明了版本与日期。除此之外没有任何实测内容。</p>
+
+    <h2 id="anomalies">核验中发现的异常</h2>
+    <p>以下内容与事实不符或容易造成误解，本站没有采信，在此说明以免读者被搜索摘要误导：</p>
+    <ul>
+      <li><strong>内核仓库的接口摘要与实际不符。</strong>GitHub 接口返回的仓库简介是一段与代理内核无关的描述，许可证字段也与仓库内的许可证文件不一致。本站以 tag 下的 LICENSE 与 README 文件为准：许可证为 GPL-3.0。</li>
+      <li><strong>上游文档首页使用了玩笑式的代称。</strong>它没有直接写出项目名，而是用别的名字指代。这不是项目定义，站内统一写“Mihomo（旧称 Clash Meta）”。</li>
+      <li><strong>FlClash 不再自述使用 Mihomo 内核。</strong>仓库已迁移到另一个组织，README 写的是另一种内核，上游文档也已把它移出客户端清单。</li>
+      <li><strong>Clash Party 与 CMFA 不在上游的三方客户端清单里。</strong>关于它们的事实只来自它们各自的仓库。</li>
+      <li><strong>部分客户端的 README 与发行说明内含第三方服务推广。</strong>本站不引用、不转链，也不采信其中的说法。</li>
+    </ul>
+
+    <h2 id="list">来源清单</h2>
+  </div>
+
+  {
+    groups.map((g) => {
+      const items = sources.filter(g.test);
+      return (
+        items.length > 0 && (
+          <>
+            <h3>{g.title}</h3>
+            <div class="table-wrap" tabindex="0" role="region" aria-label={`来源清单：${g.title}`}>
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">来源</th>
+                    <th scope="col">版本 / 提交</th>
+                    <th scope="col">状态</th>
+                    <th scope="col">本站用它支撑的事实</th>
+                    <th scope="col">引用页数</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((s) => (
+                    <tr id={`src-${s.sourceId}`}>
+                      <th scope="row">
+                        <a href={s.url} rel="noopener external">
+                          {s.title}
+                        </a>
+                        <br />
+                        <code style="font-size:.76rem;font-weight:400">{s.sourceId}</code>
+                      </th>
+                      <td>
+                        {s.version}
+                        <br />
+                        <span class="muted">核验于 {s.checkedAt}</span>
+                      </td>
+                      <td>
+                        <span class={`badge ${s.verifyStatus === 'verified' ? 'badge-ok' : ''}`} title={statusText[s.verifyStatus]}>
+                          {STATUS_LABEL[s.verifyStatus] ?? s.verifyStatus}
+                        </span>
+                      </td>
+                      <td>
+                        <ul style="margin:0;padding-left:1.1em">
+                          {s.claims.map((c: string) => (
+                            <li>{c}</li>
+                          ))}
+                        </ul>
+                        {s.note && <p class="muted" style="margin:6px 0 0;font-size:.88rem">备注：{s.note}</p>}
+                        <p class="muted" style="margin:6px 0 0;font-size:.88rem">素材使用：{s.license}</p>
+                      </td>
+                      <td>{usage.get(s.sourceId) ?? 0}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )
+      );
+    })
+  }
+
+  <div style="max-width:78ch">
+    <p class="muted" style="font-size:.9rem">
+      状态说明——{Object.entries(statusText).map(([k, v]) => `${STATUS_LABEL[k] ?? k}：${v}`).join('；')}。“引用页数”只统计正文页面，不含由数据直接生成的页面。
+    </p>
+
+    <h2 id="untested">没有测试过的内容</h2>
+    <ul>
+      <li>没有启动过内核：只执行过 <code>-v</code> 与三份演示模板的 <code>-t</code> 配置检查，因此站内没有运行日志，关于规则命中、DNS、TUN 等运行行为的“预期结果”都是按源码与文档写出的。其他系统与架构的内核文件没有下载过。</li>
+      <li>没有安装任何图形客户端或面板，不描述具体界面、按钮与菜单。</li>
+      <li>没有对任何代理协议、节点或订阅服务做连通测试，不对任何网络服务的可用性作出表述。</li>
+      <li>没有在路由器或 OpenWrt 设备上做任何验证。</li>
+      <li>内核默认引用的地理数据仓库，只确认了它是默认下载地址指向的来源，没有核验数据内容与许可证。</li>
+      <li>没有取得搜索引擎的真实排名数据，站内不出现任何搜索量、排名或点击数字。</li>
+    </ul>
+
+    <h2 id="media">图片与素材</h2>
+    <p>
+      全站没有使用任何上游项目或其他网站的截图、图标与标识。站点标识、首页的请求路径图与各页的示意图都是为本站绘制的，用代码（SVG 与样式表）生成。示意图只表达概念，不是真实流量，也不代表任何服务的状态。正文没有转载上游文档的段落，只引用字段名、取值与事实，并在页面底部给出来源链接。
+    </p>
+
+    <h2 id="corrections">更正政策</h2>
+    <ul>
+      <li>发现与上游不一致的内容，核对属实后直接修改正文，并更新该页的“更新于”日期；涉及安全的错误优先处理。</li>
+      <li>上游发布新的稳定版后，脚本会更新发行数据并记录版本变化，相关页面的“适用版本”由人工逐页复核后再修改，不会为了显得新而批量改日期。</li>
+      <li>无法核验的说法会被删除或明确标注“未核验”，不会保留看似确定的表述。</li>
+    </ul>
+    <p>提交纠错的方式与注意事项见<a href="/contact/">纠错页</a>；本站的编辑身份与方法见<a href="/about/">关于本站</a>。</p>
+  </div>
+</Doc>

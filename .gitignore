@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.astro/
+.wrangler/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+Thumbs.db
+# 本地 QA 产物（截图、Lighthouse 报告）不入库
+qa-artifacts/
+# IndexNow 的 key 文件由站长在部署环境中放置；若确需入库请自行评估（key 本身会公开在站点根目录，不属于机密，但不要与其他站点共用）

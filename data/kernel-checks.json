@@ -1,0 +1,78 @@
+{
+  "note": "由 scripts/kernel-check.mjs 生成。只执行了 mihomo -v 与 mihomo -t，没有启动代理，也没有做任何联网测试。sha256 与模板文件不一致时，该条记录视为失效。",
+  "checkedAt": "2026-12-24",
+  "kernel": {
+    "version": "v1.19.35",
+    "versionOutput": [
+      "Mihomo Meta v1.19.35 windows amd64 with go1.26.12 Sat Dec 12 09:36:16 UTC 2026",
+      "Use tags: with_gvisor"
+    ],
+    "platform": "win32 x64",
+    "executable": "mihomo-windows-amd64-v1.exe",
+    "executableSha256": "91252a65f22b21fe9185872f38b58e793c994bd2a3749df2327612c827eef292"
+  },
+  "templates": [
+    {
+      "file": "minimal-local.yaml",
+      "sha256": "49ddc7b50b1e1836b9463788a26b7bcd4b14e09f09a905d0bf0683ed97bb5889",
+      "exitCode": 0,
+      "result": "pass",
+      "output": [
+        "level=info msg=\"Start initial configuration in progress\"",
+        "level=info msg=\"Geodata Loader mode: memconservative\"",
+        "level=info msg=\"Geosite Matcher implementation: succinct\"",
+        "level=info msg=\"Initial configuration complete, total time: …\"",
+        "configuration file <配置目录>/config.yaml test is successful"
+      ]
+    },
+    {
+      "file": "rules-demo.yaml",
+      "sha256": "de060874942136f7afc974c56868154c5365edeadd46d92056eecf75e740dc12",
+      "exitCode": 0,
+      "result": "pass",
+      "output": [
+        "level=info msg=\"Start initial configuration in progress\"",
+        "level=info msg=\"Geodata Loader mode: memconservative\"",
+        "level=info msg=\"Geosite Matcher implementation: succinct\"",
+        "level=info msg=\"Initial configuration complete, total time: …\"",
+        "configuration file <配置目录>/config.yaml test is successful"
+      ]
+    },
+    {
+      "file": "rule-providers-inline.yaml",
+      "sha256": "51711ced133a2af8a362903c550c854a70b7a4d67786f4549f9a7a2b59c8ef63",
+      "exitCode": 0,
+      "result": "pass",
+      "output": [
+        "level=info msg=\"Start initial configuration in progress\"",
+        "level=info msg=\"Geodata Loader mode: memconservative\"",
+        "level=info msg=\"Geosite Matcher implementation: succinct\"",
+        "level=info msg=\"Initial configuration complete, total time: …\"",
+        "configuration file <配置目录>/config.yaml test is successful"
+      ]
+    }
+  ],
+  "controls": [
+    {
+      "file": "hints-references.yaml",
+      "sha256": "83f717ed14a5d38e0bccba391d59966fa2b1034b89db0ffb146df9e7e1a2b7ab",
+      "exitCode": 1,
+      "result": "fail",
+      "output": [
+        "level=info msg=\"Start initial configuration in progress\"",
+        "level=error msg=\"proxy 节点A is the duplicate name\"",
+        "configuration file <配置目录>/config.yaml test failed"
+      ]
+    },
+    {
+      "file": "invalid-tab-indent.yaml",
+      "sha256": "e359b11c186a986e262c29bc9b40036a823bb39db5486e6f0e382d8574647431",
+      "exitCode": 1,
+      "result": "fail",
+      "output": [
+        "level=error msg=\"yaml: line 3: found character that cannot start any token\"",
+        "configuration file <配置目录>/config.yaml test failed"
+      ]
+    }
+  ]
+}

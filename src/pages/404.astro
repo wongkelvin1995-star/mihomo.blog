@@ -1,0 +1,24 @@
+---
+import EcgHero from '../components/EcgHero.astro';
+import Base from '../layouts/Base.astro';
+import { NAV } from '../data/site';
+---
+
+<Base title="页面不存在（404）" description="你访问的地址在 Mihomo 中文学习指南中不存在。可以从主导航、站内搜索或课程路线重新找到需要的内容。" path="/404.html" noindex>
+  <section class="hero on-dark" aria-labelledby="nf-title">
+    <EcgHero />
+    <div class="container" style="max-width:780px">
+      <p class="eyebrow">404 · not found</p>
+      <h1 id="nf-title">这个地址没有对应的页面</h1>
+      <p class="lead">链接可能已经过期，或者地址输入有误。本站的页面地址都以斜杠结尾，例如 <code>/config/rules/</code>。</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="/">回到首页</a>
+        <a class="btn btn-ghost" href="/search/">站内搜索</a>
+        <a class="btn btn-ghost" href="/course/">课程路线</a>
+      </div>
+      <ul class="related-list" style="margin-top:var(--space-6)">
+        {NAV.slice(1).map((n) => <li><a href={n.href}>{n.label}</a></li>)}
+      </ul>
+    </div>
+  </section>
+</Base>

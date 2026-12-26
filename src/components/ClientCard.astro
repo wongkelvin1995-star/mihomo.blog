@@ -1,0 +1,76 @@
+---
+/** 客户端已核验事实卡：版本与日期来自 data/releases.json，其余来自 data/clients.json。没有来源的项目显示“未核验”。 */
+import clientsData from '../../data/clients.json';
+import releases from '../../data/releases.json';
+
+interface Props {
+  id: string;
+}
+const { id } = Astro.props;
+const client = (clientsData.clients as any[]).find((c) => c.id === id);
+if (!client) throw new Error(`data/clients.json 中没有 id 为 ${id} 的客户端`);
+const rel = (releases.projects as Record<string, any>)[id];
+const stable = rel?.stable;
+const unknown = '未核验';
+---
+
+<section class="card" aria-labelledby={`fact-${id}`} style="margin-bottom:var(--space-5)">
+  <span class="card-tag">已核验事实 · {clientsData.checkedAt}</span>
+  <h2 id={`fact-${id}`} style="font-size:1.15rem;margin-bottom:var(--space-3)">{client.name}：版本与来源</h2>
+  <dl class="kv">
+    <dt>类型</dt>
+    <dd>{client.kindLabel}</dd>
+    {
+      client.formerNames.length > 0 && (
+        <>
+          <dt>旧称 / 简称</dt>
+          <dd>{client.formerNames.join('、')}</dd>
+        </>
+      )
+    }
+    <dt>已核验版本</dt>
+    <dd>
+      {
+        stable ? (
+          <>
+            <strong>{stable.version}</strong>（发布于 {stable.releaseDate}）{rel.stale && '，快照可能不是最新'}
+          </>
+        ) : (
+          unknown
+        )
+      }
+    </dd>
+    <dt>平台</dt>
+    <dd>{client.platforms.join('、')}　<span class="muted">{client.platformNote}</span></dd>
+    <dt>内置内核</dt>
+    <dd>
+      {client.bundledKernel ? <strong>{client.bundledKernel}</strong> : <span>{unknown}</span>}
+      <span class="muted">　{client.bundledKernelSource}</span>
+    </dd>
+    <dt>覆写</dt>
+    <dd>{client.override ?? unknown}</dd>
+    <dt>备份</dt>
+    <dd>{client.backup ?? unknown}</dd>
+    <dt>上游文档</dt>
+    <dd>{client.upstreamListing}</dd>
+    <dt>许可证</dt>
+    <dd>{client.license}</dd>
+    <dt>来源</dt>
+    <dd>
+      <a href={client.repoUrl} rel="noopener external">项目仓库</a>
+      {
+        stable && (
+          <>
+            {' · '}
+            <a href={stable.releaseUrl} rel="noopener external">
+              {stable.version} 发行页
+            </a>
+          </>
+        )
+      }
+    </dd>
+  </dl>
+  <p class="muted" style="font-size:.88rem;margin-top:var(--space-3)">
+    本站没有安装或运行该软件，以上仅为从仓库 README 与发行说明读到的事实；界面与功能细节以项目自己的文档为准。
+  </p>
+</section>

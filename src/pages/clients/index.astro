@@ -1,0 +1,278 @@
+---
+import Doc, { type DocMeta } from '../../layouts/Doc.astro';
+import clientsData from '../../../data/clients.json';
+import releases from '../../../data/releases.json';
+import { SITE, STATIC_PAGES } from '../../data/site';
+
+const page = STATIC_PAGES.find((p) => p.path === '/clients/')!;
+const projects = releases.projects as Record<string, any>;
+const clients = (clientsData.clients as any[]).map((c) => ({ ...c, rel: projects[c.id]?.stable, assets: (projects[c.id]?.stable?.assets ?? []) as any[] }));
+const guis = clients.filter((c) => c.kind === 'gui');
+const dash = clients.filter((c) => c.kind === 'dashboard');
+const excluded = clientsData.excluded as any[];
+
+const ARCH: Record<string, string> = { amd64: 'x64', arm64: 'ARM64', armv7: 'ARMv7', '386': '32 位 x86', universal: '通用' };
+const archList = (c: any, platform: string) => {
+  const set = [...new Set(c.assets.filter((a: any) => a.platform === platform).map((a: any) => ARCH[a.arch] ?? a.arch))];
+  return set.length ? set.join('、') : '—';
+};
+
+const meta: DocMeta = {
+  path: page.path,
+  title: page.title,
+  h1: page.h1,
+  description: page.description,
+  section: 'clients',
+  updated: page.updated,
+  checkedAt: clientsData.checkedAt,
+  applies: '各客户端版本见表内',
+  verify: 'source',
+  duration: page.duration,
+  prereqs: ['/course/what-is-mihomo/'],
+  goals: ['说清内核、图形客户端与 Web 面板各自负责什么', '按自己的系统选出一个图形客户端，并知道去哪里核对它内置的内核版本', '知道本站对各客户端核验了什么、没有核验什么'],
+  sources: ['verge-rev', 'clash-party', 'cmfa', 'metacubexd', 'wiki-client', 'wiki-web', 'flclash'],
+  related: ['/clients/compatibility/', '/download/', '/course/first-run/', '/course/client-config/', '/versions/'],
+  quiz: [
+    { q: '装了图形客户端之后，还需要单独下载 Mihomo 内核吗？', a: '一般不需要。图形客户端自带内核，并负责启动它、设置系统代理或 TUN。只有在服务器、路由器等没有图形界面的环境，或想自己掌控一切时，才需要独立内核。' },
+    { q: 'metacubexd 为什么不算“客户端”？', a: '它是一个 Web 控制面板，通过内核的 external-controller 接口查看和操作一个已经在运行的内核。托管面板形态本身不包含内核，也不负责系统代理与 TUN。' },
+    { q: '客户端的版本号能代表内核版本吗？', a: '不能。两者各自独立编号。例如 Clash Verge Rev v2.6.0 的发行说明写明内置 Mihomo v1.19.35；而 Clash Party v2.0.6 与 CMFA v2.11.38 的发行说明没有写内核版本，需要在应用内核对。' },
+  ],
+};
+
+const headings = [
+  { depth: 2, slug: 'layers', text: '三层结构：内核、客户端、面板' },
+  { depth: 2, slug: 'pick', text: '按系统选择' },
+  { depth: 2, slug: 'matrix', text: '已核验的版本与平台' },
+  { depth: 2, slug: 'dashboard', text: 'Web 控制面板单独看' },
+  { depth: 2, slug: 'check', text: '装好之后核对四件事' },
+  { depth: 2, slug: 'not-listed', text: '为什么有的客户端不在这里' },
+  { depth: 2, slug: 'errors', text: '常见错误' },
+  { depth: 2, slug: 'rollback', text: '更换与卸载' },
+];
+---
+
+<Doc meta={meta} headings={headings} wide>
+  <div style="max-width:78ch">
+    <p>
+      想用 Mihomo，多数人真正要装的是一个 <strong>Mihomo 客户端</strong>——也就是把内核包在图形界面里的应用。这一页把内核、图形客户端和 Web 控制面板分开讲清楚，按系统给出选择，并列出本站从各项目仓库核验到的版本事实。本站没有安装这些软件，所以不描述具体界面，只告诉你该核对什么。
+    </p>
+
+    <h2 id="layers">三层结构：内核、客户端、面板</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="内核、客户端与面板的分工">
+      <table>
+        <thead>
+          <tr><th scope="col">层</th><th scope="col">是什么</th><th scope="col">负责</th><th scope="col">不负责</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">内核</th>
+            <td>名为 mihomo 的命令行程序</td>
+            <td>读取配置、监听端口、匹配规则、转发流量</td>
+            <td>没有界面；不会替你设置系统代理</td>
+          </tr>
+          <tr>
+            <th scope="row">图形客户端</th>
+            <td>自带内核的桌面或手机应用</td>
+            <td>启动内核、管理配置与订阅、开关系统代理或 TUN、显示连接与日志</td>
+            <td>不提供节点；内核有的功能它未必都做了界面</td>
+          </tr>
+          <tr>
+            <th scope="row">Web 控制面板</th>
+            <td>浏览器里的一个页面</td>
+            <td>通过控制端点查看连接、规则、日志，切换代理组</td>
+            <td>托管形态下不含内核，不管系统代理与 TUN</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      上游文档对三方客户端的态度很明确：这些工具使用或带有 Mihomo 内核，但上游并不直接控制它们的开发，它们未必包含内核最新的功能与修复。所以“内核支持某个字段”和“你的客户端当前版本支持它”是两件事，都要按版本核对。
+    </p>
+
+    <h2 id="pick">按系统选择</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="按系统选择客户端">
+      <table>
+        <thead>
+          <tr><th scope="col">你的系统</th><th scope="col">可以从这里开始</th><th scope="col">说明</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Windows / macOS / Linux 桌面</th>
+            <td><a href="/clients/clash-verge-rev/">Clash Verge Rev</a> 或 <a href="/clients/clash-party/">Clash Party</a></td>
+            <td>两者都是桌面图形客户端。前者的发行说明写明了内置内核版本；后者自述提供覆写与 WebDAV 备份。差异见<a href="/clients/compatibility/">兼容性对比</a></td>
+          </tr>
+          <tr>
+            <th scope="row">Android</th>
+            <td><a href="/clients/cmfa/">Clash Meta for Android（CMFA）</a></td>
+            <td>MetaCubeX 组织自己的仓库，提供按架构区分的 APK</td>
+          </tr>
+          <tr>
+            <th scope="row">无桌面的 Linux、服务器</th>
+            <td><a href="/download/linux/">独立内核</a>，可配合 <a href="/clients/dashboard/">Web 面板</a></td>
+            <td>没有图形界面时直接运行内核，用面板在浏览器里查看状态</td>
+          </tr>
+          <tr>
+            <th scope="row">路由器（OpenWrt 等）</th>
+            <td>见 <a href="/download/openwrt/">OpenWrt 选修</a></td>
+            <td>影响全屋设备，本站未在任何路由器上验证</td>
+          </tr>
+          <tr>
+            <th scope="row">iPhone / iPad</th>
+            <td>本站没有可核验的来源</td>
+            <td>上游客户端清单列有若干 iOS 应用，多数不开源，本站未核验，不作推荐</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="matrix">已核验的版本与平台</h2>
+    <p>下表的版本、日期与架构来自各项目 GitHub 发行页的公开数据（核验于 {clientsData.checkedAt}），其余列来自各项目的 README 与发行说明。没有来源的格子写“未核验”，不做推断。</p>
+  </div>
+
+  <div class="table-wrap" tabindex="0" role="region" aria-label="图形客户端支持矩阵">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">客户端</th>
+          <th scope="col">已核验版本</th>
+          <th scope="col">内置内核</th>
+          <th scope="col">Windows</th>
+          <th scope="col">macOS</th>
+          <th scope="col">Linux</th>
+          <th scope="col">Android</th>
+          <th scope="col">覆写</th>
+          <th scope="col">备份</th>
+          <th scope="col">上游文档</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          guis.map((c) => (
+            <tr>
+              <th scope="row">
+                <a href={c.pagePath}>{c.name}</a>
+                {c.formerNames.length > 0 && (
+                  <>
+                    <br />
+                    <span class="muted" style="font-weight:400;font-size:.86rem">
+                      {c.formerNames.join('、')}
+                    </span>
+                  </>
+                )}
+              </th>
+              <td>
+                {c.rel ? (
+                  <>
+                    <a href={c.rel.releaseUrl} rel="noopener external">
+                      {c.rel.version}
+                    </a>
+                    <br />
+                    <span class="muted">{c.rel.releaseDate}</span>
+                  </>
+                ) : (
+                  '未核验'
+                )}
+              </td>
+              <td>{c.bundledKernel ?? <span class="muted">发行说明未写明</span>}</td>
+              <td>{archList(c, 'windows')}</td>
+              <td>{archList(c, 'darwin')}</td>
+              <td>{archList(c, 'linux')}</td>
+              <td>{archList(c, 'android')}</td>
+              <td>{c.override ?? <span class="muted">未核验</span>}</td>
+              <td>{c.backup ?? <span class="muted">未核验</span>}</td>
+              <td>{c.upstreamListing}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <div style="max-width:78ch">
+    <p class="muted" style="font-size:.9rem">
+      架构一栏按该版本发行页上实际存在的安装包整理，不代表在你的设备上一定能运行。平台的最低系统版本以各项目说明为准：{guis.map((c) => `${c.name}——${c.platformNote}`).join('；')}。
+    </p>
+
+    <h2 id="dashboard">Web 控制面板单独看</h2>
+    {
+      dash.map((c) => (
+        <p>
+          <a href={c.pagePath}>
+            <strong>{c.name}</strong>
+          </a>
+          （已核验 {c.rel?.version ?? '未核验'}，{c.rel?.releaseDate}）是上游的 Web 控制面板。{c.platformNote}。它通过 <code>external-controller</code>
+          连接一个已经在运行的内核，因此前提是你理解并保护好控制端点：只绑定 <code>127.0.0.1</code>，设置 <code>secret</code>，不暴露给局域网或公网。上游文档的 Web 面板页还列有 Yacd 与
+          zashboard，本站未核验这两者。
+        </p>
+      ))
+    }
+    <p>许多图形客户端自己已经提供了连接、规则与日志页面，这时并不需要另外再开面板。面板的安全设置见 <a href="/config/controller/">external-controller</a>。</p>
+
+    <h2 id="check">装好之后核对四件事</h2>
+    <ol>
+      <li><strong>客户端版本</strong>：与你下载的发行页版本一致。</li>
+      <li><strong>内核版本</strong>：在应用的关于、设置或日志里找到内核版本号，它决定了哪些配置字段可用。</li>
+      <li><strong>当前生效的配置</strong>：确认启用的是哪一份，以及它是否经过了覆写。排查问题时要看最终生效的内容，而不是订阅原文。</li>
+      <li><strong>连接状态</strong>：发起一条新请求，在连接记录里确认它出现了、命中了哪条规则、从哪个出口出去。开关显示“已开启”不等于请求走对了路径。</li>
+    </ol>
+    <p>完整的首次运行流程见<a href="/course/first-run/">首次运行</a>，导入配置时的凭据保护见<a href="/course/client-config/">导入配置与凭据保护</a>。</p>
+
+    <h2 id="not-listed">为什么有的客户端不在这里</h2>
+    <p>上游的三方客户端清单很长，本站只收录能逐项核验到版本与内核关系的少数几个，其余不评价。需要特别说明的一个：</p>
+    <ul>
+      {
+        excluded.map((e) => (
+          <li>
+            <strong>{e.name}</strong>：{e.reason}
+            <a href={e.repoUrl} rel="noopener external">
+              项目仓库
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+    <p>这也说明了为什么任何“某客户端使用 Mihomo 内核”的说法都要按当前版本重新核对：客户端可以更换内核，过去成立的结论现在未必成立。</p>
+
+    <h2 id="errors">常见错误</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="选择客户端时的常见错误">
+      <table>
+        <thead>
+          <tr><th scope="col">现象</th><th scope="col">原因</th><th scope="col">处理</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>装了客户端，又单独下载内核并同时运行</td>
+            <td>不知道客户端自带内核</td>
+            <td>只保留一个；两个内核会争用同一个端口，见<a href="/troubleshooting/port-conflict/">端口占用</a></td>
+          </tr>
+          <tr>
+            <td>同时开着两个图形客户端</td>
+            <td>各自都想接管系统代理或创建虚拟网卡</td>
+            <td>一次只运行一个，换用前先完全退出另一个</td>
+          </tr>
+          <tr>
+            <td>照教程写了字段却不生效</td>
+            <td>客户端内置的内核版本较旧，或客户端生成配置时覆盖了该字段</td>
+            <td>核对内核版本与最终生效配置，见<a href="/config/override/">覆写</a></td>
+          </tr>
+          <tr>
+            <td>把面板当成客户端，打开后发现“连接不上”</td>
+            <td>面板需要一个已经在运行、并开启了控制端点的内核</td>
+            <td>见 <a href="/clients/dashboard/">Web 控制面板</a></td>
+          </tr>
+          <tr>
+            <td>从搜索结果里的“下载站”获取安装包</td>
+            <td>无法确认文件是否被改动</td>
+            <td>只从项目自己的 GitHub 发行页下载，并校验 SHA-256</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="rollback">更换与卸载</h2>
+    <p>
+      换客户端之前，先在旧客户端里关闭系统代理与 TUN 并完全退出，确认系统代理设置已经恢复为“不使用代理”，再安装新的。卸载后如果网络异常，优先检查系统代理设置里是否还残留着指向本机端口的地址。不同客户端的覆写脚本与配置目录互不通用，迁移时要逐项对照，见<a href="/clients/compatibility/">客户端兼容性对比</a>。
+    </p>
+    <p class="muted" style="font-size:.9rem">本页对应的内核稳定版为 {SITE.kernelStable}。</p>
+  </div>
+</Doc>

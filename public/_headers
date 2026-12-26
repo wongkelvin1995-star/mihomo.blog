@@ -1,0 +1,29 @@
+# Cloudflare Pages 响应头。修改 CSP 后请重新跑 npm run build 并在浏览器控制台确认没有被拦截的资源。
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Cross-Origin-Opener-Policy: same-origin
+
+# 带内容哈希的静态资源可以长期缓存
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# 模板文件：按 YAML 文本提供，并提示浏览器保存为文件
+/templates/files/*
+  Content-Type: text/yaml; charset=utf-8
+  X-Content-Type-Options: nosniff
+  Cache-Control: public, max-age=3600
+
+/search-index.json
+  Cache-Control: public, max-age=3600
+
+# 预览部署（*.pages.dev）不应被索引，避免与正式域名竞争
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex
+
+https://:version.:project.pages.dev/*
+  X-Robots-Tag: noindex

@@ -1,0 +1,207 @@
+---
+import { Code } from 'astro:components';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import Doc, { type DocMeta } from '../../layouts/Doc.astro';
+import { SITE, STATIC_PAGES } from '../../data/site';
+
+const page = STATIC_PAGES.find((p) => p.path === '/config/')!;
+const minimal = await readFile(path.join(process.cwd(), 'templates', 'minimal-local.yaml'), 'utf8');
+// 去掉文件头的说明注释，只展示配置本体
+const minimalBody = minimal.slice(minimal.indexOf('# 入站')).trimEnd();
+
+const meta: DocMeta = {
+  path: page.path,
+  title: page.title,
+  h1: page.h1,
+  description: page.description,
+  section: 'config',
+  updated: page.updated,
+  checkedAt: SITE.checkedAt,
+  applies: `Mihomo ${SITE.kernelStable}（稳定版）`,
+  verify: 'source',
+  duration: page.duration,
+  prereqs: ['/config/yaml/'],
+  goals: [
+    '说出 config.yaml 顶层有哪几类字段，各自控制请求路径上的哪一个环节',
+    '知道哪些功能默认是关闭的，不写对应字段时内核会怎么做',
+    '区分“YAML 语法正确”“内核接受这份配置”“实际能按预期工作”三件事',
+  ],
+  sources: ['mihomo-src-config', 'mihomo-src-path', 'wiki-general', 'wiki-port', 'wiki-rules', 'wiki-dns', 'wiki-tun', 'meta-docs'],
+  related: ['/templates/', '/lab/yaml-check/', '/troubleshooting/config-error/', '/course/', '/config/yaml/'],
+  quiz: [
+    { q: '一份配置里完全没有写 dns 段，域名由谁解析？', a: '按 v1.19.35 源码，dns.enable 默认是 false，此时使用系统的解析。只有显式启用 dns 段，内核自己的 DNS 模块才会接管。' },
+    { q: '配置里没有写任何端口字段，内核会监听哪个端口？', a: '不会监听任何代理端口。port、socks-port、mixed-port 等都没有默认值，不写就不监听；external-controller 同样没有默认值，不写就没有控制端点。' },
+    { q: 'mihomo -t 报告通过，说明了什么？', a: '说明这个版本的内核能解析并接受这份配置。它不说明节点可达、规则符合你的意图，也不说明能够联网。' },
+  ],
+};
+
+const headings = [
+  { depth: 2, slug: 'map', text: '顶层结构一览' },
+  { depth: 2, slug: 'fields', text: '字段地图：谁控制哪个环节' },
+  { depth: 2, slug: 'defaults', text: '什么都不写时的默认行为' },
+  { depth: 2, slug: 'minimal', text: '最小有效示例' },
+  { depth: 2, slug: 'order', text: '建议的阅读与修改顺序' },
+  { depth: 2, slug: 'three', text: '三层“正确”' },
+  { depth: 2, slug: 'steps', text: '动手步骤' },
+  { depth: 2, slug: 'errors', text: '常见错误' },
+  { depth: 2, slug: 'rollback', text: '恢复与回退' },
+];
+
+const fieldMap = [
+  { key: 'mode、log-level、ipv6、allow-lan …', stage: '全局', what: '运行模式、日志、是否允许局域网设备连接', def: 'mode: rule、log-level: info、allow-lan: false', href: '/config/general/', label: '全局配置' },
+  { key: 'port、socks-port、mixed-port', stage: '接入', what: '在本机开哪些代理端口，让应用把请求交进来', def: '没有默认值，不写不监听', href: '/config/inbounds/', label: '入站端口' },
+  { key: 'tun', stage: '接入', what: '用虚拟网卡接管流量，需要提权并修改路由', def: 'enable: false', href: '/config/tun/', label: 'TUN' },
+  { key: 'dns、hosts', stage: 'DNS', what: '域名由谁解析、返回真实地址还是 fake-ip', def: 'enable: false（使用系统解析）', href: '/config/dns/', label: 'DNS 配置' },
+  { key: 'sniffer', stage: 'DNS / 规则', what: '连接只有 IP 时，从流量里取回域名供规则使用', def: 'enable: false', href: '/config/sniffer/', label: '域名嗅探' },
+  { key: 'rules', stage: '规则匹配', what: '按顺序决定每个请求交给哪个策略', def: '空列表', href: '/config/rules/', label: '规则' },
+  { key: 'rule-providers', stage: '规则匹配', what: '把成批规则放到外部文件或内联集合里', def: '无', href: '/config/rule-providers/', label: 'rule-providers' },
+  { key: 'geodata-mode、geox-url …', stage: '规则匹配', what: 'GEOIP / GEOSITE 规则依赖的数据文件', def: 'geo-auto-update: false', href: '/config/geodata/', label: 'GeoIP / GeoSite' },
+  { key: 'proxy-groups', stage: '代理组', what: '策略层：手动选择、自动测速、故障转移、负载均衡', def: '空列表', href: '/config/proxy-groups/', label: '代理组' },
+  { key: 'proxies', stage: '出口', what: '出站节点；另有内置的 DIRECT、REJECT 等', def: '空列表', href: '/config/outbounds/', label: '出站代理' },
+  { key: 'proxy-providers', stage: '出口', what: '把节点列表放到外部来源并定时刷新', def: '无', href: '/config/proxy-providers/', label: 'proxy-providers' },
+  { key: 'external-controller、secret、external-ui', stage: '控制', what: '供面板与客户端使用的 API 端点', def: '没有默认值，不写不开启', href: '/config/controller/', label: 'external-controller' },
+];
+---
+
+<Doc meta={meta} headings={headings} wide>
+  <div style="max-width:78ch">
+    <p>
+      <strong>Mihomo 配置</strong>就是一个 YAML 文件，默认叫 <code>config.yaml</code>。它看起来很长，其实只有七八类字段，每一类对应请求路径上的一个环节。这一页给出整张字段地图和 {SITE.kernelStable}
+      源码里的默认值，帮你先建立全局印象，再按链接进入各个专题。
+    </p>
+
+    <h2 id="map">顶层结构一览</h2>
+    <p>下面是概念示意，不是可运行的配置。缩进表示“属于谁”，箭头表示请求经过的顺序。</p>
+    <pre><code>config.yaml
+├─ 全局       mode / log-level / ipv6 / allow-lan …
+├─ 接入   ①   mixed-port / port / socks-port      ← 应用把请求交到本机端口
+│             tun:                                  ← 或由虚拟网卡接管（默认关闭）
+├─ DNS    ②   dns: / hosts: / sniffer:             ← 域名怎样解析（默认关闭）
+├─ 规则   ③   rules: / rule-providers:             ← 自上而下，先命中者生效
+├─ 代理组 ④   proxy-groups:                        ← 规则指向组，组决定选谁
+├─ 出口   ⑤   proxies: / proxy-providers:          ← 节点，或内置的 DIRECT / REJECT
+└─ 控制       external-controller / secret          ← 面板与客户端使用的 API（默认关闭）</code></pre>
+
+    <h2 id="fields">字段地图：谁控制哪个环节</h2>
+  </div>
+
+  <div class="table-wrap" tabindex="0" role="region" aria-label="config.yaml 字段地图">
+    <table>
+      <thead>
+        <tr><th scope="col">顶层字段</th><th scope="col">环节</th><th scope="col">控制什么</th><th scope="col">{SITE.kernelStable} 默认</th><th scope="col">详解</th></tr>
+      </thead>
+      <tbody>
+        {
+          fieldMap.map((f) => (
+            <tr>
+              <td class="mono" style="font-size:.86rem">{f.key}</td>
+              <td style="white-space:nowrap">{f.stage}</td>
+              <td>{f.what}</td>
+              <td>{f.def}</td>
+              <td style="white-space:nowrap">
+                <a href={f.href}>{f.label}</a>
+              </td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <div style="max-width:78ch">
+    <p class="muted" style="font-size:.9rem">默认值取自 tag {SITE.kernelStable} 的 <code>config/config.go</code>；字段含义对照上游文档。上游文档针对 Alpha 分支，个别新字段稳定版可能没有。</p>
+
+    <h2 id="defaults">什么都不写时的默认行为</h2>
+    <p>理解默认值能避免很多误会。按源码，一份几乎为空的配置意味着：</p>
+    <ul>
+      <li><strong>不监听任何代理端口</strong>：端口字段没有默认值。内核能启动，但没有程序能把请求交给它。</li>
+      <li><strong>不允许局域网访问</strong>：<code>allow-lan</code> 默认 <code>false</code>。</li>
+      <li><strong>不接管 DNS</strong>：<code>dns.enable</code> 默认 <code>false</code>，域名走系统解析。</li>
+      <li><strong>不创建虚拟网卡</strong>：<code>tun.enable</code> 默认 <code>false</code>，不改系统路由。</li>
+      <li><strong>没有控制端点</strong>：<code>external-controller</code> 没有默认值，面板无法连接。</li>
+      <li><strong>没有规则</strong>：<code>rules</code> 为空。建议总是自己写一条 <code>MATCH</code> 兜底，让未命中请求的去向明确可见。</li>
+    </ul>
+    <blockquote>
+      <p>
+        <strong>注意</strong>：一旦写了 <code>dns.enable: true</code> 而没有写 <code>nameserver</code>，内核会使用源码内置的公共 DNS
+        服务器，也就是把你的查询发给第三方。启用前先决定你信任谁，见 <a href="/config/dns/">DNS 配置</a>。
+      </p>
+    </blockquote>
+
+    <h2 id="minimal">最小有效示例</h2>
+    <p>这是模板库里的<a href="/templates/">最小学习配置</a>：只开一个本机入口，所有请求直连，不含任何节点。它用来确认“内核能读懂配置并启动”。</p>
+    <Code code={minimalBody} lang="yaml" theme="github-dark-default" />
+    <p class="muted" style="font-size:.9rem">这份示例通过了 YAML 语法检查与 {SITE.kernelStable} 内核的配置检查（-t），没有启动运行过。<a href="/templates/files/minimal-local.yaml">下载文件</a></p>
+
+    <h2 id="order">建议的阅读与修改顺序</h2>
+    <ol>
+      <li><a href="/config/yaml/">YAML 基础</a>：先保证能写出语法正确的文件。</li>
+      <li><a href="/config/general/">全局配置</a>与<a href="/config/inbounds/">入站端口</a>：让请求能进来，并且只对本机开放。</li>
+      <li><a href="/config/outbounds/">出站</a>、<a href="/config/proxy-providers/">代理集合</a>、<a href="/config/proxy-groups/">代理组</a>：有哪些出口，怎样在它们之间选择。</li>
+      <li><a href="/config/rules/">规则</a>与<a href="/config/rule-providers/">规则集合</a>：哪些请求走哪个策略。</li>
+      <li><a href="/config/dns/">DNS</a>、<a href="/config/tun/">TUN</a>、<a href="/config/sniffer/">嗅探</a>：只在前面都稳定后再动，一次只改一项。</li>
+      <li><a href="/config/override/">覆写</a>与 <a href="/config/controller/">external-controller</a>：让改动经得起更新，并安全地使用面板。</li>
+    </ol>
+
+    <h2 id="three">三层“正确”</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="三层正确的区别">
+      <table>
+        <thead>
+          <tr><th scope="col">层次</th><th scope="col">回答的问题</th><th scope="col">怎么检查</th><th scope="col">不能说明</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">语法</th>
+            <td>这是不是合法的 YAML？</td>
+            <td><a href="/lab/yaml-check/">本地 YAML 检查</a></td>
+            <td>字段名是否拼对、取值是否合法</td>
+          </tr>
+          <tr>
+            <th scope="row">语义</th>
+            <td>这个版本的内核接受它吗？</td>
+            <td><code>mihomo -t -d 配置目录</code></td>
+            <td>节点是否可达、规则是否符合你的意图</td>
+          </tr>
+          <tr>
+            <th scope="row">行为</th>
+            <td>请求真的按预期走了吗？</td>
+            <td>发起一条新请求，看连接记录与日志里的规则与出口</td>
+            <td>其他没有测到的请求也一定如此</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="steps">动手步骤</h2>
+    <p><strong>图形客户端用户</strong>：客户端替你管理配置文件，通常不需要手写整份配置。你要做的是找到它“当前生效的配置”查看入口，对照上面的字段地图认出每一段，再去读相关专题。</p>
+    <p><strong>独立内核用户</strong>：</p>
+    <ol>
+      <li>新建一个目录作为配置目录，把最小示例保存为其中的 <code>config.yaml</code>。</li>
+      <li>运行 <code>mihomo -t -d 该目录</code>，让内核检查配置。</li>
+      <li>检查通过后运行 <code>mihomo -d 该目录</code>，按 Ctrl+C 可以随时结束。</li>
+      <li>之后每次只增加一类字段，改完先检查再运行。命令行参数详见<a href="/course/cli/">命令行</a>。</li>
+    </ol>
+    <p>第 2 步会以 <code>test is successful</code> 结尾并退出，这是用 {SITE.kernelStable} 实际执行的结果，完整输出见<a href="/course/cli/">命令行</a>。按文档，第 3 步启动后，日志里应当出现在 <code>127.0.0.1:7890</code> 上监听的记录；这一步本站没有执行过。</p>
+
+    <h2 id="errors">常见错误</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="配置入门常见错误">
+      <table>
+        <thead>
+          <tr><th scope="col">现象</th><th scope="col">原因</th><th scope="col">处理</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>改了文件但行为没变</td><td>内核读的是另一份配置，或客户端把你的修改覆盖了</td><td>确认配置目录与最终生效配置，见<a href="/config/override/">覆写</a></td></tr>
+          <tr><td>内核启动了，但应用连不上</td><td>没有写任何端口字段</td><td>加上 <code>mixed-port</code>，见<a href="/config/inbounds/">入站端口</a></td></tr>
+          <tr><td>规则引用的策略名报错</td><td>名称在 proxies 与 proxy-groups 里都不存在，或有多余空格</td><td>对照名称逐字检查，见<a href="/troubleshooting/config-error/">配置报错</a></td></tr>
+          <tr><td>照搬网上的整份配置后出现陌生行为</td><td>里面可能开启了 allow-lan、TUN、对外的控制端点</td><td>逐段对照字段地图，先关掉不理解的部分</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="rollback">恢复与回退</h2>
+    <p>
+      每次修改前把整个配置目录复制一份，目录名带上日期。改坏了就停掉内核，把备份复制回来再启动。想知道两份配置到底差在哪里，用<a href="/lab/config-diff/">配置差异对比</a>在本地逐行比较。
+    </p>
+  </div>
+</Doc>

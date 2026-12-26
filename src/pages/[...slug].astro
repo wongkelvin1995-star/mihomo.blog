@@ -1,0 +1,93 @@
+---
+import { render } from 'astro:content';
+import AssetTable from '../components/AssetTable.astro';
+import ClientCard from '../components/ClientCard.astro';
+import Doc, { type DocMeta } from '../layouts/Doc.astro';
+import { SITE } from '../data/site';
+import { entryPath, getDocEntries, ymd, type DocEntry } from '../lib/pages';
+
+export async function getStaticPaths() {
+  const entries = await getDocEntries();
+  return entries.map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
+}
+
+interface Props {
+  entry: DocEntry;
+}
+const { entry } = Astro.props;
+const { Content, headings } = await render(entry);
+const d = entry.data;
+
+const meta: DocMeta = {
+  path: entryPath(entry.id),
+  title: d.title,
+  h1: d.h1,
+  description: d.description,
+  section: d.section,
+  updated: ymd(d.updated),
+  published: ymd(d.published),
+  checkedAt: ymd(d.checkedAt),
+  applies: d.applies,
+  verify: d.verify,
+  duration: d.duration,
+  prereqs: d.prereqs,
+  goals: d.goals,
+  sources: d.sources,
+  related: d.related,
+  quiz: d.quiz,
+  faq: d.faq,
+};
+
+const ASSET_HEADING: Record<string, string> = {
+  windows: 'Windows',
+  darwin: 'macOS',
+  linux: 'Linux',
+  android: 'Android（命令行内核，不是 APK）',
+};
+const isContact = meta.path === '/contact/';
+---
+
+<Doc meta={meta} headings={headings} wide={Boolean(d.assets)}>
+  <Fragment slot="before">
+    {d.client && <ClientCard id={d.client} />}
+    {
+      d.assets && (
+        <section aria-labelledby="verified-assets" style="margin-bottom:var(--space-6)">
+          <h2 id="verified-assets" style="font-size:1.2rem">
+            已核验的 {SITE.kernelStable} 发行资产：{ASSET_HEADING[d.assets]}
+          </h2>
+          <AssetTable platform={d.assets} caption={`Mihomo ${SITE.kernelStable} ${ASSET_HEADING[d.assets]} 发行资产`} />
+          {d.assets === 'android' && (
+            <>
+              <h2 id="verified-apk" style="font-size:1.2rem">
+                已核验的 CMFA 安装包（APK）
+              </h2>
+              <AssetTable projectId="cmfa" caption="Clash Meta for Android 发行资产" />
+            </>
+          )}
+        </section>
+      )
+    }
+  </Fragment>
+
+  <Content />
+
+  {
+    isContact && (
+      <section class="notice notice-ok" aria-labelledby="contact-channel" style="margin-top:var(--space-6)">
+        <h2 id="contact-channel" style="font-size:1.1rem;margin-top:0">
+          联系渠道
+        </h2>
+        {SITE.contactUrl ? (
+          <p>
+            请通过 <a href={SITE.contactUrl}>{SITE.contactLabel || SITE.contactUrl}</a> 提交纠错。
+          </p>
+        ) : (
+          <p>
+            纠错渠道正在确认中，站长公布后会更新在这里。在此之前，本站不会以任何其他地址或账号的名义联系你；如果有人自称本站工作人员索要配置或订阅地址，请不要提供。
+          </p>
+        )}
+      </section>
+    )
+  }
+</Doc>

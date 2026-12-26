@@ -1,0 +1,6 @@
+mixed-port: 7890
+dns:
+  enable: false
+   listen: 127.0.0.1:1053
+rules:
+  - MATCH,DIRECT

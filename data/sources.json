@@ -1,0 +1,173 @@
+{
+  "schema": "sourceId / url / title / version（版本、标签或 commit）/ checkedAt / claims（本站用它支撑的事实）/ license（仅在使用其素材时相关）/ verifyStatus",
+  "verifyStatusValues": {
+    "verified": "已在 checkedAt 当日直接读取原始内容（API、源码或文档源文件）并核对",
+    "reachable": "已确认可访问，仅作为延伸阅读或政策依据，未逐条核对内容",
+    "reference-only": "仅用于竞争研究，不作为技术事实来源"
+  },
+  "sources": [
+    {
+      "sourceId": "mihomo-repo",
+      "url": "https://github.com/MetaCubeX/mihomo",
+      "title": "MetaCubeX/mihomo 源码仓库",
+      "version": "tag v1.19.35",
+      "checkedAt": "2026-12-24",
+      "claims": ["项目归属 MetaCubeX", "许可证为 GPL-3.0（以 tag v1.19.35 的 LICENSE 文件为准）", "README 自述功能范围与文档入口"],
+      "license": "GPL-3.0（本站不分发其代码或二进制）",
+      "verifyStatus": "verified",
+      "note": "GitHub API 返回的仓库 description 与 license 字段（一段无关的 Python 项目描述、MIT）与仓库实际内容不符，本站不采信该摘要，以 tag 下的 LICENSE 与 README 文件为准。"
+    },
+    {
+      "sourceId": "mihomo-release-stable",
+      "url": "https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.35",
+      "title": "Mihomo v1.19.35 发行页（稳定版）",
+      "version": "v1.19.35，发布于 2026-12-12",
+      "checkedAt": "2026-12-24",
+      "claims": ["稳定版版本号与发布日期", "全部发行资产的文件名、大小与 SHA-256 摘要（取自 GitHub API 的 digest 字段）", "本版变更条目"],
+      "license": "不适用（仅链接）",
+      "verifyStatus": "verified"
+    },
+    {
+      "sourceId": "mihomo-release-alpha",
+      "url": "https://github.com/MetaCubeX/mihomo/releases/tag/Prerelease-Alpha",
+      "title": "Mihomo Prerelease-Alpha 发行页（滚动预发布）",
+      "version": "快照 alpha-6256b43，资产更新于 2026-12-23",
+      "checkedAt": "2026-12-24",
+      "claims": ["Alpha 为滚动预发布，只保留最新一次构建", "资产文件名包含提交短哈希，会随每次构建变化", "附带 checksums.txt"],
+      "license": "不适用（仅链接）",
+      "verifyStatus": "verified"
+    },
+    {
+      "sourceId": "mihomo-releases",
+      "url": "https://github.com/MetaCubeX/mihomo/releases",
+      "title": "Mihomo 全部发行列表",
+      "version": "截至 2026-12-24",
+      "checkedAt": "2026-12-24",
+      "claims": ["历史稳定版序列（v1.19.31 至 v1.19.35 的发布日期）"],
+      "license": "不适用（仅链接）",
+      "verifyStatus": "verified"
+    },
+    {
+      "sourceId": "mihomo-src-main",
+      "url": "https://github.com/MetaCubeX/mihomo/blob/v1.19.35/main.go",
+      "title": "main.go：命令行参数定义",
+      "version": "tag v1.19.35",
+      "checkedAt": "2026-12-24",
+      "claims": ["命令行参数 -d、-f、-t、-v、-m、-ext-ctl、-ext-ui、-secret 等的存在与说明文字", "对应的 CLASH_* 环境变量"],
+      "license": "GPL-3.0（仅引用参数名与一句话说明）",
+      "verifyStatus": "verified",
+      "note": "参数说明取自源码中的 flag 定义；-v、-t、-d 已于 2026-12-24 在 Windows amd64 上用校验过 SHA-256 的 v1.19.35 实际执行，其余参数未执行。"
+    },
+    {
+      "sourceId": "mihomo-src-config",
+      "url": "https://github.com/MetaCubeX/mihomo/blob/v1.19.35/config/config.go",
+      "title": "config.go：默认配置 DefaultRawConfig",
+      "version": "tag v1.19.35",
+      "checkedAt": "2026-12-24",
+      "claims": ["各字段默认值：allow-lan=false、mode=rule、log-level=info、ipv6=true、dns.enable=false、enhanced-mode 默认 redir-host、fake-ip-range=198.18.0.1/16、tun.enable=false、tun.stack 默认 mips、sniffer.enable=false、profile.store-selected=true 等"],
+      "license": "GPL-3.0（仅引用字段名与默认值）",
+      "verifyStatus": "verified"
+    },
+    {
+      "sourceId": "mihomo-src-path",
+      "url": "https://github.com/MetaCubeX/mihomo/blob/v1.19.35/constant/path.go",
+      "title": "path.go：配置目录与安全路径",
+      "version": "tag v1.19.35",
+      "checkedAt": "2026-12-24",
+      "claims": ["默认配置目录为用户主目录下的 .config/mihomo", "默认配置文件名 config.yaml", "SAFE_PATHS 环境变量用于追加允许的路径"],
+      "license": "GPL-3.0（仅引用路径规则）",
+      "verifyStatus": "verified"
+    },
+    {
+      "sourceId": "meta-docs",
+      "url": "https://github.com/MetaCubeX/Meta-Docs",
+      "title": "Meta-Docs：上游文档源码",
+      "version": "commit ae1be0ea（2026-12-15）",
+      "checkedAt": "2026-12-24",
+      "claims": ["文档针对 Alpha 分支编写，稳定版可能缺少部分功能", "三方客户端清单在该提交移除了 FlClash", "各配置页原文"],
+      "license": "仓库根目录未见 LICENSE 文件；本站只引用字段名与事实，不转载文档段落",
+      "verifyStatus": "verified"
+    },
+    { "sourceId": "wiki-home", "url": "https://wiki.metacubex.one/", "title": "上游文档首页", "version": "对应 Meta-Docs ae1be0ea", "checkedAt": "2026-12-24", "claims": ["文档基于 Alpha 分支", "与 MetaCubeX 无关的下游项目名称不得包含 mihomo 一词"], "license": "不转载", "verifyStatus": "verified", "note": "首页正文用玩笑式代称指代项目名，不能当作项目定义引用。" },
+    { "sourceId": "wiki-startup", "url": "https://wiki.metacubex.one/startup/", "title": "上游文档：安装与二进制选择", "version": "对应 Meta-Docs ae1be0ea", "checkedAt": "2026-12-24", "claims": ["预编译二进制覆盖的系统与架构分类", "稳定版与 Alpha 两个下载通道"], "license": "不转载", "verifyStatus": "verified" },
+    { "sourceId": "wiki-faq", "url": "https://wiki.metacubex.one/startup/faq/", "title": "上游文档：常见问题（文件名含义）", "version": "对应 Meta-Docs ae1be0ea", "checkedAt": "2026-12-24", "claims": ["文件名中 v1/v2/v3 表示 amd64 指令集等级", "go120 等标签表示用旧版 Go 编译以兼容旧系统", "abi1/abi2 为 loong64 的 ABI 版本", "官方构建对 Windows 7 及 macOS 10.13 以上的支持说明", "Linux 2.6.32 至 3.1 内核需使用 go123 标签的构建"], "license": "不转载", "verifyStatus": "verified" },
+    { "sourceId": "wiki-service", "url": "https://wiki.metacubex.one/startup/service/", "title": "上游文档：创建运行服务（systemd）", "version": "对应 Meta-Docs ae1be0ea", "checkedAt": "2026-12-24", "claims": ["systemd 单元示例的路径、ExecStart 与 capabilities", "reload 使用 HUP 信号", "journalctl 查看日志"], "license": "不转载（本站单元文件为自行编写并收紧权限）", "verifyStatus": "verified" },
+    { "sourceId": "wiki-client", "url": "https://wiki.metacubex.one/startup/client/client/", "title": "上游文档：三方工具与客户端清单", "version": "对应 Meta-Docs ae1be0ea", "checkedAt": "2026-12-24", "claims": ["上游声明不直接控制三方客户端", "clash-verge-rev 列为维护中", "清单中未出现 Clash Party 与 FlClash"], "license": "不转载", "verifyStatus": "verified" },
+    { "sourceId": "wiki-web", "url": "https://wiki.metacubex.one/startup/web/", "title": "上游文档：Web 面板", "version": "对应 Meta-Docs ae1be0ea", "checkedAt": "2026-12-24", "claims": ["上游列出的面板：Yacd、Metacubexd、zashboard"], "license": "不转载", "verifyStatus": "verified" },
+    { "sourceId": "wiki-syntax", "url": "https://wiki.metacubex.one/handbook/syntax/", "title": "上游文档：配置语法", "version": "对应 Meta-Docs ae1be0ea", "checkedAt": "2026-12-24", "claims": ["YAML 缩进只能用空格", "锚点、别名与合并键的用法", "域名通配符 *、+、. 的含义", "端口范围写法"], "license": "不转载", "verifyStatus": "verified" },
+    { "sourceId": "wiki-general", "url": "https://wiki.metacubex.one/config/general/", "title": "上游文档：全局配置", "version": "对应 Meta-Docs ae1be0ea", "checkedAt": "2026-12-24", "claims": ["allow-lan、bind-address、lan-allowed-ips、authentication、mode、log-level、ipv6、find-process-mode、external-controller、secret、external-ui、profile、geodata 相关字段的含义与可选值"], "license": "不转载", "verifyStatus": "verified" },
+    { "sourceId": "wiki-port", "url": "https://wiki.metacubex.one/config/inbound/port/", "title": "上游文档：代理端口", "version": "对应 Meta-Docs ae1be0ea", "checkedAt": "2026-12-24", "claims": ["port、socks-port、mixed-port、redir-port、tproxy-port 的协议与平台限制"], "license": "不转载", "verifyStatus": "verified" },
+    { "sourceId": "wiki-tun", "url": "https://wiki.metacubex.one/config/inbound/tun/", "title": "上游文档：TUN", "version": "对应 Meta-Docs ae1be0ea", "checkedAt": "2026-12-24", "claims": ["stack 可选 system/gvisor/mixed/mips", "auto-route、auto-redirect、auto-detect-interface、dns-hijack、strict-route、dns-mode 的含义与平台限制"], "license": "不转载", "verifyStatus": "verified" },
+    { "sourceId": "wiki-proxies", "url": "https://wiki.metacubex.one/config/proxies/", "title": "上游文档：出站代理通用字段", "version": "对应 Meta-Docs ae1be0ea", "checkedAt": "2026-12-24", "claims": ["出站通用字段与内置出站 DIRECT、REJECT、REJECT-DROP、PASS、COMPATIBLE"], "license": "不转载", "verifyStatus": "verified" },
+    { "sourceId": "wiki-proxy-providers", "url": "https://wiki.metacubex.one/config/proxy-providers/", "title": "上游文档：代理集合", "version": "对应 Meta-Docs ae1be0ea", "checkedAt": "2026-12-24", "claims": ["type、url、path、interval、health-check、override、filter 等字段", "集合文件支持 YAML、URI、Base64 三种内容"], "license": "不转载", "verifyStatus": "verified" },
+    { "sourceId": "wiki-proxy-groups", "url": "https://wiki.metacubex.one/config/proxy-groups/", "title": "上游文档：代理组", "version": "对应 Meta-Docs ae1be0ea", "checkedAt": "2026-12-24", "claims": ["代理组通用字段", "select、url-test、fallback、load-balance、relay 类型", "load-balance 的 strategy 取值"], "license": "不转载", "verifyStatus": "verified" },
+    { "sourceId": "wiki-rules", "url": "https://wiki.metacubex.one/config/rules/", "title": "上游文档：路由规则", "version": "对应 Meta-Docs ae1be0ea", "checkedAt": "2026-12-24", "claims": ["规则自上而下匹配", "各规则类型的含义", "no-resolve 与 src 附加参数", "UDP 请求遇到不支持 UDP 的节点会继续向下匹配"], "license": "不转载", "verifyStatus": "verified" },
+    { "sourceId": "wiki-rule-providers", "url": "https://wiki.metacubex.one/config/rule-providers/", "title": "上游文档：规则集合", "version": "对应 Meta-Docs ae1be0ea", "checkedAt": "2026-12-24", "claims": ["type 可选 http/file/inline", "behavior 可选 domain/ipcidr/classical", "format 可选 yaml/text/mrs，mrs 仅支持 domain 与 ipcidr", "path 受 HomeDir 与 SAFE_PATHS 限制"], "license": "不转载", "verifyStatus": "verified" },
+    { "sourceId": "wiki-dns", "url": "https://wiki.metacubex.one/config/dns/", "title": "上游文档：DNS 配置", "version": "对应 Meta-Docs ae1be0ea", "checkedAt": "2026-12-24", "claims": ["dns 各字段含义", "enhanced-mode 可选 fake-ip/redir-host", "fake-ip-filter-mode 可选 blacklist/whitelist/rule", "nameserver-policy、proxy-server-nameserver、direct-nameserver、fallback 与 fallback-filter"], "license": "不转载", "verifyStatus": "verified" },
+    { "sourceId": "wiki-dns-diagram", "url": "https://wiki.metacubex.one/config/dns/diagram/", "title": "上游文档：DNS 解析流程", "version": "对应 Meta-Docs ae1be0ea", "checkedAt": "2026-12-24", "claims": ["域名规则命中代理时把域名交给代理，不在本地解析", "IP 规则触发解析", "nameserver-policy 优先于 nameserver 与 fallback"], "license": "不转载（本站流程图为重新绘制的简化示意）", "verifyStatus": "verified" },
+    { "sourceId": "wiki-dns-type", "url": "https://wiki.metacubex.one/config/dns/type/", "title": "上游文档：DNS 服务器类型", "version": "对应 Meta-Docs ae1be0ea", "checkedAt": "2026-12-24", "claims": ["支持 UDP、TCP、DoT、DoH、DoQ、system、dhcp、rcode 等写法"], "license": "不转载", "verifyStatus": "verified" },
+    { "sourceId": "wiki-sniff", "url": "https://wiki.metacubex.one/config/sniff/", "title": "上游文档：域名嗅探", "version": "对应 Meta-Docs ae1be0ea", "checkedAt": "2026-12-24", "claims": ["sniffer 仅支持 HTTP、TLS、QUIC", "force-dns-mapping、parse-pure-ip、override-destination、force-domain、skip-domain 的含义"], "license": "不转载", "verifyStatus": "verified" },
+    { "sourceId": "wiki-api", "url": "https://wiki.metacubex.one/api/", "title": "上游文档：API", "version": "对应 Meta-Docs ae1be0ea", "checkedAt": "2026-12-24", "claims": ["RESTful API 的鉴权方式与只读端点"], "license": "不转载", "verifyStatus": "verified" },
+    {
+      "sourceId": "metacubexd",
+      "url": "https://github.com/MetaCubeX/metacubexd",
+      "title": "MetaCubeX/metacubexd：上游 Web 控制面板",
+      "version": "v1.281.1，发布于 2026-12-22",
+      "checkedAt": "2026-12-24",
+      "claims": ["自述为 Mihomo 的官方面板", "三种运行形态：托管面板、桌面应用（内置内核）、一体化 Docker 服务", "发行资产列表"],
+      "license": "MIT（GitHub API 字段，未使用其素材）",
+      "verifyStatus": "verified"
+    },
+    {
+      "sourceId": "verge-rev",
+      "url": "https://github.com/clash-verge-rev/clash-verge-rev",
+      "title": "clash-verge-rev/clash-verge-rev",
+      "version": "v2.6.0，发布于 2026-12-15",
+      "checkedAt": "2026-12-24",
+      "claims": ["v2.6.0 发行说明写明内核升级至 Mihomo v1.19.35", "发行说明写明 Windows 不再支持 Win7", "README 写明支持 Windows、Linux、macOS 11+", "发行资产列表与 SHA-256"],
+      "license": "GPL-3.0（未使用其截图或图标）",
+      "verifyStatus": "verified",
+      "note": "该项目 README 与发行说明内含第三方服务推广，本站不引用、不转链。"
+    },
+    {
+      "sourceId": "clash-party",
+      "url": "https://github.com/mihomo-party-org/clash-party",
+      "title": "mihomo-party-org/clash-party（现名 Clash Party，旧称 Mihomo Party）",
+      "version": "v2.0.6，发布于 2026-12-20",
+      "checkedAt": "2026-12-24",
+      "claims": ["仓库现名 clash-party，组织名仍为 mihomo-party-org", "v2.0.6 同时提供 clash-party-* 与 mihomo-party-* 两套同大小文件名", "README 写明内置 Smart 内核与 Mihomo 内核、支持覆写与 WebDAV 备份", "发行说明中的系统要求分组"],
+      "license": "GPL-3.0（未使用其截图或图标）",
+      "verifyStatus": "verified",
+      "note": "v2.0.6 发行说明未写明内置的 Mihomo 内核版本。README 内含第三方服务推广，本站不引用、不转链。"
+    },
+    {
+      "sourceId": "cmfa",
+      "url": "https://github.com/MetaCubeX/ClashMetaForAndroid",
+      "title": "MetaCubeX/ClashMetaForAndroid（CMFA）",
+      "version": "v2.11.38，发布于 2026-12-12",
+      "checkedAt": "2026-12-24",
+      "claims": ["README 写明最低 Android 5.0、推荐 7.0 以上", "支持 armeabi-v7a、arm64-v8a、x86、x86_64", "包名 com.github.metacubex.clash.meta", "发行资产为五个 APK（四种架构加 universal）及其 SHA-256"],
+      "license": "GPL-3.0（未使用其截图或图标）",
+      "verifyStatus": "verified",
+      "note": "v2.11.38 发行说明未写明内置内核版本。"
+    },
+    {
+      "sourceId": "flclash",
+      "url": "https://github.com/concord-net/FlClash",
+      "title": "concord-net/FlClash（原 chen08209/FlClash）",
+      "version": "v0.9.7，发布于 2026-12-20",
+      "checkedAt": "2026-12-24",
+      "claims": ["仓库已迁移到 concord-net 组织", "README 自述基于 Concord 内核"],
+      "license": "GPL-3.0（未使用其素材）",
+      "verifyStatus": "verified",
+      "note": "当前 README 不再自述使用 Mihomo 内核，上游文档也已把它移出客户端清单，因此本站不把它列为 Mihomo 客户端。"
+    },
+    { "sourceId": "go-amd64", "url": "https://go.dev/wiki/MinimumRequirements#amd64", "title": "Go Wiki：amd64 最低要求与 GOAMD64 等级", "version": "在线版", "checkedAt": "2026-12-24", "claims": ["GOAMD64 v1 至 v4 对应的指令集要求"], "license": "不转载", "verifyStatus": "reachable" },
+    { "sourceId": "yaml-spec", "url": "https://yaml.org/spec/1.2.2/", "title": "YAML 1.2.2 规范", "version": "1.2.2", "checkedAt": "2026-12-24", "claims": ["映射、序列、标量与缩进规则"], "license": "不转载", "verifyStatus": "reachable" },
+    { "sourceId": "yaml-lib", "url": "https://eemeli.org/yaml/", "title": "yaml（eemeli/yaml）解析库文档", "version": "npm yaml 2.9.1", "checkedAt": "2026-12-24", "claims": ["本站实验室使用的解析器", "maxAliasCount 限制别名展开", "默认不执行自定义标签"], "license": "ISC（作为依赖打包）", "verifyStatus": "verified" },
+    { "sourceId": "bing-guidelines", "url": "https://www.bing.com/webmasters/help/webmaster-guidelines-30fba23a", "title": "Bing 网站管理员指南", "version": "在线版", "checkedAt": "2026-12-24", "claims": ["抓取、规范 URL 与内容质量要求"], "license": "不转载", "verifyStatus": "reachable" },
+    { "sourceId": "bing-url-submission", "url": "https://www.bing.com/webmasters/help/url-submission-62f2860b", "title": "Bing URL 提交说明", "version": "在线版", "checkedAt": "2026-12-24", "claims": ["URL 提交入口与配额说明"], "license": "不转载", "verifyStatus": "reachable" },
+    { "sourceId": "indexnow-docs", "url": "https://www.indexnow.org/documentation", "title": "IndexNow 协议文档", "version": "在线版", "checkedAt": "2026-12-24", "claims": ["key 文件位置与内容要求", "POST 请求体字段 host、key、keyLocation、urlList", "响应状态码含义"], "license": "不转载", "verifyStatus": "reachable" },
+    { "sourceId": "ref-mihomo-is", "url": "https://mihomo.is/", "title": "参考站 mihomo.is（首页与文章目录）", "version": "2026-12-24 访问", "checkedAt": "2026-12-24", "claims": ["仅用于了解信息组织方式与用户意图"], "license": "不复制其文字、设计、图片、广告或链接", "verifyStatus": "reference-only" }
+  ]
+}

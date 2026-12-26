@@ -1,0 +1,17 @@
+---
+/**
+ * 全站底层背景：固定在视口、位于所有内容之下的淡网格与低透明度心电波形。
+ * 装饰性内容，对辅助技术隐藏；没有脚本时只显示网格。逻辑在 src/lib/ecg.ts。
+ */
+---
+
+<div class="ecg-bg" aria-hidden="true">
+  <div class="ecg-grid"></div>
+  <canvas data-ecg="ambient"></canvas>
+</div>
+
+<script>
+  import { startEcg } from '../lib/ecg';
+  // 等首屏内容画出来之后再开始，不占用首次渲染
+  requestAnimationFrame(() => requestAnimationFrame(startEcg));
+</script>

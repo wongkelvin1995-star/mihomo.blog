@@ -1,0 +1,136 @@
+---
+import Doc, { type DocMeta } from '../../layouts/Doc.astro';
+import { COURSE, LABELS, SITE, STATIC_PAGES } from '../../data/site';
+import { getAllPages } from '../../lib/pages';
+
+const page = STATIC_PAGES.find((p) => p.path === '/course/')!;
+const all = await getAllPages();
+const byPath = new Map(all.map((p) => [p.path, p]));
+const info = (path: string) => {
+  const p = byPath.get(path);
+  if (!p) throw new Error(`课程地图引用了不存在的页面：${path}`);
+  return p;
+};
+const label = (p: string) => LABELS[p] ?? info(p).h1;
+const levelMinutes = (lessons: string[]) => lessons.reduce((sum, p) => sum + (info(p).duration ?? 0), 0);
+const totalLessons = COURSE.reduce((n, l) => n + l.lessons.length, 0);
+const totalMinutes = COURSE.reduce((n, l) => n + levelMinutes(l.lessons), 0);
+
+// 哪些课只对独立内核用户有意义
+const CLI_ONLY = new Set(['/download/windows/', '/download/macos/', '/download/linux/', '/course/cli/', '/course/service/']);
+const GUI_ONLY = new Set(['/clients/clash-verge-rev/', '/clients/clash-party/', '/clients/cmfa/']);
+
+const meta: DocMeta = {
+  path: page.path,
+  title: page.title,
+  h1: page.h1,
+  description: page.description,
+  section: 'course',
+  updated: page.updated,
+  checkedAt: SITE.checkedAt,
+  applies: `Mihomo ${SITE.kernelStable}（稳定版）`,
+  verify: 'source',
+  sources: ['meta-docs', 'mihomo-src-config', 'mihomo-src-main', 'mihomo-release-stable'],
+  related: ['/config/', '/lab/', '/templates/', '/troubleshooting/', '/sources/'],
+};
+
+const headings = [
+  { depth: 2, slug: 'how', text: '这套课程怎么用' },
+  { depth: 2, slug: 'tracks', text: '两条路线：图形客户端或独立内核' },
+  ...COURSE.map((l) => ({ depth: 2, slug: l.id.toLowerCase(), text: `${l.id} ${l.name}` })),
+  { depth: 2, slug: 'capstone', text: '结业实验' },
+  { depth: 2, slug: 'limits', text: '课程的边界' },
+];
+---
+
+<Doc meta={meta} headings={headings}>
+  <p>
+    这是一份完整的 <strong>Mihomo 教程</strong>路线：{COURSE.length} 个级别、{totalLessons} 节主线课，从“Mihomo
+    到底是什么”讲到规则、DNS、TUN 与日常维护。按顺序学完的预计时间约 {Math.round(totalMinutes / 60)} 小时（各课时间为编辑估算，动手练习另计）。你不必全部学完：只用图形客户端的人可以跳过命令行与服务相关的课。
+  </p>
+
+  <h2 id="how">这套课程怎么用</h2>
+  <p>每一节课都是站内的一个独立页面，结构相同，方便对照：</p>
+  <ul>
+    <li><strong>学习目标与先修</strong>：页面顶部写明学完能做什么、需要先看哪几页。</li>
+    <li><strong>最小示例与字段速查</strong>：可读的 YAML 或命令，默认只监听本机、不含任何真实服务器与密钥。</li>
+    <li><strong>动手步骤与预期结果</strong>：区分图形客户端用户与独立内核用户；“预期结果”按上游文档与源码写出；少数实际执行过的 -v 与 -t 输出会单独标明。</li>
+    <li><strong>常见错误与恢复方式</strong>：出了问题怎样回到修改前的状态。</li>
+    <li><strong>知识检查</strong>：两到四道题，答案可展开。</li>
+    <li><strong>来源</strong>：页面底部列出依据的上游文档、源码与核验日期。</li>
+  </ul>
+  <p>页面底部的“上一课 / 下一课”按下面的顺序串联，可以一路点下去。</p>
+
+  <h2 id="tracks">两条路线：图形客户端或独立内核</h2>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="两条学习路线对比">
+    <table>
+      <thead>
+        <tr><th scope="col"></th><th scope="col">图形客户端路线</th><th scope="col">独立内核路线</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">适合谁</th><td>在个人电脑或手机上使用的大多数人</td><td>服务器、无桌面的 Linux，或想完全掌控配置的人</td></tr>
+        <tr><th scope="row">要装什么</th><td>一个自带内核的客户端</td><td>上游发行页的内核文件</td></tr>
+        <tr><th scope="row">L2 可以跳过</th><td>各平台内核页、命令行、systemd（表中标“内核”的课）</td><td>各客户端页（表中标“客户端”的课）</td></tr>
+        <tr><th scope="row">L3–L5</th><td colspan="2">两条路线内容相同：配置字段对两者都适用，只是修改配置的入口不同</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  {
+    COURSE.map((lv) => (
+      <section aria-labelledby={lv.id.toLowerCase()}>
+        <h2 id={lv.id.toLowerCase()}>
+          {lv.id} {lv.name}
+        </h2>
+        <p>
+          {lv.summary} 共 {lv.lessons.length} 课，预计约 {levelMinutes(lv.lessons)} 分钟。
+        </p>
+        <ol class="lesson-list">
+          {lv.lessons.map((p) => (
+            <li>
+              <a href={p}>
+                <strong>{label(p)}</strong>
+              </a>
+              <span class="lesson-time">
+                {CLI_ONLY.has(p) && <span class="badge">内核</span>}
+                {GUI_ONLY.has(p) && <span class="badge">客户端</span>}
+                {info(p).duration ? ` 约 ${info(p).duration} 分钟` : ''}
+              </span>
+              <p class="lesson-desc">{info(p).description}</p>
+            </li>
+          ))}
+        </ol>
+        {lv.electives && lv.electives.length > 0 && (
+          <p>
+            选修：
+            {lv.electives.map((p, i) => (
+              <>
+                {i > 0 && '、'}
+                <a href={p}>{label(p)}</a>
+              </>
+            ))}
+            （高级内容，只在确有需要时阅读）
+          </p>
+        )}
+      </section>
+    ))
+  }
+
+  <h2 id="capstone">结业实验</h2>
+  <p>学完 L5 后，用一次最小可复现实验把整条链路走一遍。实验全程不需要任何节点或订阅，每一步都只证明它自己那一层：</p>
+  <ol>
+    <li><strong>本地语法检查</strong>：把<a href="/templates/">最小学习配置</a>粘贴进 <a href="/lab/yaml-check/">YAML 语法检查</a>。这一步只证明文本是合法的 YAML。</li>
+    <li><strong>内核配置检查</strong>：用你安装的那个版本运行 <code>mihomo -t -d 配置目录</code>。这一步证明这个版本的内核接受这份配置。</li>
+    <li><strong>无凭据试运行</strong>：前台启动内核，让一个程序使用 <code>127.0.0.1</code> 上的混合端口。最小配置只有一条 <code>MATCH,DIRECT</code>，所有请求都直连。</li>
+    <li><strong>观察</strong>：访问一个你自己的或有权测试的地址，在日志或连接记录里确认这条请求出现了、命中了哪条规则、出口是什么。</li>
+    <li><strong>回退</strong>：结束内核，把程序的代理设置改回原样，确认网络恢复到实验前的状态。</li>
+  </ol>
+  <p>完整说明与每一步“能证明什么、不能证明什么”见<a href="/lab/">配置实验室</a>。语法检查通过不能代替内核检查，内核检查通过也不能代替真实连接的验证。</p>
+
+  <h2 id="limits">课程的边界</h2>
+  <ul>
+    <li>课程只讲在你有权管理的设备与网络中安装和配置开源软件，不依赖任何特定的节点或订阅服务，也不对任何网络服务的可用性作出表述。站内的<a href="/subscription/">机场资料</a>含推广链接，与课程内容无关。</li>
+    <li>所有内容对应稳定版 {SITE.kernelStable}。上游文档针对 Alpha 分支编写，个别新字段在稳定版里可能还没有，课程里会标注“以你所用版本为准”。</li>
+    <li>本站只对演示模板执行过内核的配置检查，没有启动过内核，也没有安装过客户端，因此不描述具体界面；涉及界面的操作请以各项目自己的文档为准。核验方法见<a href="/sources/">来源与核验</a>。</li>
+  </ul>
+</Doc>

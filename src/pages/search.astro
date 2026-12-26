@@ -1,0 +1,152 @@
+---
+import Base from '../layouts/Base.astro';
+import { LABELS, NAV, SECTIONS } from '../data/site';
+import { getAllPages } from '../lib/pages';
+
+const pages = await getAllPages();
+const bySection = Object.entries(SECTIONS)
+  .map(([key, sec]) => ({ sec, items: pages.filter((p) => p.section === key) }))
+  .filter((g) => g.items.length > 0);
+---
+
+<Base
+  title="站内搜索"
+  description="在 Mihomo 中文学习指南的全部课程、配置手册、排错与工具页面中按标题、关键词、小标题和正文搜索。搜索在浏览器本地完成，输入内容不会上传。"
+  path="/search/"
+  noindex
+>
+  <div class="container doc-main" style="padding-block:var(--space-6) var(--space-8);max-width:900px">
+    <nav class="breadcrumbs" aria-label="面包屑">
+      <ol><li><a href="/">首页</a></li><li><span aria-current="page">站内搜索</span></li></ol>
+    </nav>
+    <h1>站内搜索</h1>
+    <p class="muted">在标题、关键词、小标题与正文里查找。搜索在你的浏览器里完成，输入不会上传，也不会写进网址。</p>
+
+    <form id="search-form" role="search" aria-label="站内搜索" style="display:flex;gap:8px;flex-wrap:wrap" hidden>
+      <label class="sr-only" for="q">搜索关键词</label>
+      <input id="q" type="search" name="q" autocomplete="off" spellcheck="false" placeholder="例如：fake-ip、端口占用、规则顺序" style="flex:1;min-width:220px" />
+      <button class="btn btn-primary" type="submit">搜索</button>
+    </form>
+    <p id="search-status" class="muted" role="status" aria-live="polite" style="margin-top:var(--space-3)"></p>
+    <ol class="search-results" id="search-results"></ol>
+
+    <section id="all-pages" aria-labelledby="all-title" style="margin-top:var(--space-7)">
+      <h2 id="all-title">全部页面</h2>
+      <p class="muted">没有启用脚本时搜索框不可用，可以从下面的完整目录进入任何页面。</p>
+      {
+        bySection.map((g) => (
+          <>
+            <h3>
+              <a href={g.sec.href}>{g.sec.label}</a>
+            </h3>
+            <ul class="related-list" style="margin-bottom:var(--space-4)">
+              {g.items.map((p) => (
+                <li>
+                  <a href={p.path}>{LABELS[p.path] ?? p.h1}</a>
+                </li>
+              ))}
+            </ul>
+          </>
+        ))
+      }
+      <p>
+        主导航：{NAV.map((n, i) => <>{i > 0 && ' · '}<a href={n.href}>{n.label}</a></>)}
+      </p>
+    </section>
+  </div>
+</Base>
+
+<script>
+  interface Entry {
+    u: string;
+    t: string;
+    l: string;
+    d: string;
+    k: string;
+    s: string;
+    h: string[];
+    b: string;
+  }
+  const form = document.getElementById('search-form') as HTMLFormElement;
+  const input = document.getElementById('q') as HTMLInputElement;
+  const status = document.getElementById('search-status') as HTMLElement;
+  const results = document.getElementById('search-results') as HTMLElement;
+  let index: Entry[] | null = null;
+
+  const el = (tag: string, text?: string, cls?: string) => {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
+  };
+
+  async function load(): Promise<Entry[]> {
+    if (index) return index;
+    const res = await fetch('/search-index.json');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    index = (await res.json()) as Entry[];
+    return index;
+  }
+
+  function score(e: Entry, terms: string[]): number {
+    let total = 0;
+    for (const term of terms) {
+      let s = 0;
+      if (e.t.toLowerCase().includes(term)) s += 6;
+      if (e.l.toLowerCase().includes(term)) s += 6;
+      if (e.k.toLowerCase().includes(term)) s += 5;
+      if (e.h.some((h) => h.toLowerCase().includes(term))) s += 3;
+      if (e.d.toLowerCase().includes(term)) s += 2;
+      if (e.u.includes(term)) s += 2;
+      if (e.b.includes(term)) s += 1;
+      if (s === 0) return 0; // 每个词都必须出现
+      total += s;
+    }
+    return total;
+  }
+
+  async function search() {
+    const q = input.value.trim().toLowerCase().slice(0, 80);
+    results.replaceChildren();
+    if (!q) {
+      status.textContent = '';
+      return;
+    }
+    let data: Entry[];
+    try {
+      data = await load();
+    } catch {
+      status.textContent = '搜索索引加载失败。请刷新页面重试，或使用下方的完整目录。';
+      return;
+    }
+    const terms = q.split(/\s+/).filter(Boolean);
+    const hits = data
+      .map((e) => ({ e, s: score(e, terms) }))
+      .filter((x) => x.s > 0)
+      .sort((a, b) => b.s - a.s)
+      .slice(0, 30);
+    status.textContent = hits.length ? `找到 ${hits.length} 个相关页面。` : '没有找到匹配的页面。换一个更短的词试试，或使用下方的完整目录。';
+    for (const { e } of hits) {
+      const li = el('li');
+      const h = el('h2');
+      const a = el('a', e.t) as HTMLAnchorElement;
+      a.href = e.u;
+      h.append(a);
+      li.append(el('span', e.s, 'card-tag'), h, el('p', e.d));
+      const sub = e.h.filter((x) => terms.some((t) => x.toLowerCase().includes(t))).slice(0, 3);
+      if (sub.length) li.append(el('p', `相关小节：${sub.join(' · ')}`, 'muted'));
+      results.append(li);
+    }
+  }
+
+  form.hidden = false;
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault(); // 不把查询写进网址，避免生成无穷多的可索引地址
+    void search();
+  });
+  let timer = 0;
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = window.setTimeout(() => void search(), 200);
+  });
+</script>

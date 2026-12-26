@@ -1,0 +1,59 @@
+---
+/** 机场推荐页侧栏里的官网链接列表（推广内容）。数据来自 data/providers.json；只在 /subscription/ 使用。 */
+import data from '../../data/providers.json';
+
+const list = data.providers;
+---
+
+<p class="side-title">{list.length} 家官网 · 推广链接</p>
+<ul class="side-list pv-side">
+  {
+    list.map((p) => (
+      <li>
+        <a href={p.url} target="_blank" rel="sponsored nofollow noopener">
+          <span class="n">{p.name}</span>
+          <span class="p">¥{p.fromPrice}/月</span>
+          <span class="go">
+            官网 ↗<span class="sr-only">（推广链接，新窗口打开）</span>
+          </span>
+        </a>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  .pv-side a {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: baseline;
+    gap: 8px;
+    padding-block: 4px;
+  }
+  .n {
+    color: var(--text);
+  }
+  .p {
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .go {
+    position: relative;
+    color: var(--link);
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+  .pv-side a:hover {
+    background: var(--surface);
+    border-left-color: var(--accent);
+  }
+  .pv-side a:hover .go {
+    text-decoration: underline;
+  }
+  /* 手机上收在折叠目录里，行高放大到便于点按 */
+  @media (max-width: 899px) {
+    .pv-side a {
+      padding-block: 10px;
+    }
+  }
+</style>
